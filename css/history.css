@@ -1,0 +1,120 @@
+/* RUBER GO — оформление истории поездок */
+
+#historyPage {
+  padding-bottom: 100px;
+}
+
+#historyList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.history-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid rgba(128, 128, 128, 0.15);
+  border-radius: 17px;
+  background: var(--card-bg, #fff);
+  color: var(--text-color, #222);
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.history-item:active {
+  transform: scale(0.985);
+}
+
+.history-item-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.history-item-title {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.history-item-number {
+  color: #687cff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.history-item-date {
+  color: var(--secondary-text, #858585);
+  font-size: 13px;
+}
+
+.history-item-details {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.history-item-earnings {
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.history-empty {
+  padding: 35px 20px;
+  color: var(--secondary-text, #858585);
+  text-align: center;
+}
+
+#tripDetailOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+#tripDetailOverlay[hidden] {
+  display: none;
+}
+
+#tripDetailOverlay .trip-detail-content {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 600px;
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: 24px 20px;
+  border-radius: 24px 24px 0 0;
+  background: var(--card-bg, #fff);
+  color: var(--text-color, #222);
+}
+
+#closeTripDetail {
+  display: block;
+  width: 100%;
+  min-height: 45px;
+  margin-top: 20px;
+  border: 0;
+  border-radius: 14px;
+  background: #536dfe;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+@media (prefers-color-scheme: dark) {
+  .history-item {
+    background: var(--card-bg, #202124);
+    color: var(--text-color, #fff);
+  }
+
+  #tripDetailOverlay .trip-detail-content {
+    background: var(--card-bg, #202124);
+    color: var(--text-color, #fff);
+  }
+}
