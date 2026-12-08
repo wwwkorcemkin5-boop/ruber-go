@@ -8,29 +8,77 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="RUBER GO">
+
   <title>RUBER GO</title>
+
   <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="css/style.css">
 </head>
 
 <body>
+
   <main class="app">
 
     <!-- ГЛАВНАЯ -->
     <section class="page active" id="homePage">
+
       <header class="top-header">
-        <button class="avatar" id="avatarButton" aria-label="Открыть профиль">Д</button>
-        <div class="brand">RUBER <span>GO</span></div>
+
+        <button class="avatar" id="avatarButton" type="button">R</button>
+
+        <div class="vehicle-switcher" id="vehicleSwitcher">
+
+          <button
+            class="vehicle-switcher-button"
+            id="vehicleSwitcherButton"
+            type="button"
+            aria-expanded="false"
+          >
+            <span class="vehicle-switcher-text">
+              <strong class="vehicle-switcher-name" id="headerCarName">
+                Добавить автомобиль
+              </strong>
+              <span class="vehicle-switcher-number" id="headerCarNumber">
+                RUBER GO
+              </span>
+            </span>
+
+            <svg class="vehicle-switcher-arrow" viewBox="0 0 24 24">
+              <path d="m6 9 6 6 6-6"/>
+            </svg>
+          </button>
+
+          <div class="vehicle-dropdown" id="vehicleDropdown" hidden>
+            <div class="vehicle-dropdown-title">Мои автомобили</div>
+            <div id="vehicleDropdownList"></div>
+
+            <div class="vehicle-dropdown-divider"></div>
+
+            <button
+              class="vehicle-dropdown-add"
+              id="addVehicleButton"
+              type="button"
+            >
+              <span class="vehicle-dropdown-add-icon">＋</span>
+              Добавить автомобиль
+            </button>
+          </div>
+
+        </div>
+
+        <div style="width:46px"></div>
+
       </header>
 
       <div class="driver-info">
         <p class="muted">Добро пожаловать</p>
-        <h1 id="driverGreeting">Водитель</h1>
-        <p class="car-name" id="homeCarName">Автомобиль не добавлен</p>
+        <h1 id="driverGreeting">Привет, водитель!</h1>
+        <p class="car-name" id="homeCarName">Ваш автомобиль</p>
       </div>
 
       <div class="earnings-card glass">
-        <p class="muted">Заработок в этом месяце</p>
+        <p class="muted">Заработок за этот месяц</p>
+
         <div class="earnings-value">
           <span id="monthlyEarnings">0</span>
           <small>₽</small>
@@ -38,41 +86,59 @@
       </div>
 
       <div class="car-placeholder" id="homeCarCard">
-        <img id="homeCarPhoto" class="home-car-photo" alt="Мой автомобиль" hidden>
-        <div class="car-outline" id="homeCarPlaceholder">＋</div>
-        <p id="homeCarTitle">Твой автомобиль</p>
-        <span id="homeCarHint">Добавь автомобиль в профиле</span>
+
+        <img
+          id="homeCarPhoto"
+          class="home-car-photo"
+          alt="Фотография автомобиля"
+          hidden
+        >
+
+        <div class="vehicle-photo-placeholder" id="homeCarPlaceholder">
+          <svg viewBox="0 0 24 24">
+            <path d="M5 17h14l1-6-2-5H6l-2 5 1 6Z"/>
+            <path d="M4 11h16M7 17v2m10-2v2M7 14h.01M17 14h.01"/>
+          </svg>
+          <p>Ваш автомобиль</p>
+          <span>Добавьте фотографию в профиле</span>
+        </div>
+
         <button class="secondary-button" id="addCarFromHome" type="button">
           Добавить автомобиль
         </button>
+
       </div>
 
-      <div class="tracking-status" id="trackingStatus">
-        Автоматическое отслеживание выключено
-      </div>
+      <p class="tracking-status" id="trackingStatus">
+        Вы не на линии
+      </p>
 
-      <div class="swipe-control start-swipe glass" id="startSwipe"
-           role="button" tabindex="0"
-           aria-label="Потяни вправо, чтобы начать поездку">
+      <div class="swipe-control start-swipe" id="startSwipe">
         <div class="swipe-progress"></div>
         <span class="swipe-label">Начать поездку</span>
-        <span class="swipe-hint">Потяни вправо →</span>
-        <span class="swipe-knob" aria-hidden="true">›</span>
+        <span class="swipe-hint">Проведите вправо</span>
+        <div class="swipe-knob">›</div>
       </div>
+
     </section>
+
 
     <!-- ИСТОРИЯ -->
     <section class="page" id="historyPage">
+
       <div class="page-heading">
-        <p class="muted">Твои результаты</p>
-        <h1>История поездок</h1>
+        <p class="muted">Ваши завершённые поездки</p>
+        <h1>История</h1>
       </div>
 
-      <div id="historyList" class="history-list"></div>
+      <div class="history-list" id="historyList"></div>
+
     </section>
+
 
     <!-- ЧАТЫ -->
     <section class="page" id="chatPage">
+
       <div class="page-heading">
         <p class="muted">Общение</p>
         <h1>Чаты</h1>
@@ -81,437 +147,520 @@
       <div class="empty-state">
         <div class="empty-icon">✉</div>
         <h2>Пока нет сообщений</h2>
-        <p>Здесь будут отображаться твои переписки</p>
+        <p>Здесь будут отображаться ваши чаты</p>
       </div>
+
     </section>
+
 
     <!-- ПРОФИЛЬ -->
     <section class="page" id="profilePage">
 
       <div class="page-heading">
-        <p class="muted">Настройки аккаунта</p>
+        <p class="muted">Настройки приложения</p>
         <h1>Профиль</h1>
       </div>
 
-      <!-- ГЛАВНОЕ МЕНЮ ПРОФИЛЯ -->
-      <div class="profile-section active" id="profileMenu">
+      <div id="profileMenu">
 
         <div class="profile-summary glass">
-          <div class="profile-avatar" id="profileAvatar">Д</div>
+          <div class="profile-avatar" id="profileAvatar">R</div>
           <div>
-            <strong id="profileDisplayName">Водитель</strong>
-            <p>Мой аккаунт RUBER GO</p>
+            <strong id="profileDisplayName">Ваш профиль</strong>
+            <p>Водитель RUBER GO</p>
           </div>
         </div>
 
-        <button class="profile-menu-item glass" data-profile-section="personalSection">
-          <span class="section-icon">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="8" r="4"/>
-              <path d="M4 21a8 8 0 0 1 16 0"/>
-            </svg>
-          </span>
+        <button class="profile-menu-item glass" data-profile-section="personalSection" type="button">
+          <span class="section-icon">♙</span>
           <span class="profile-menu-text">
             <strong>Личные данные</strong>
-            <small>Имя, контакты и информация обо мне</small>
+            <small>Имя, фамилия, телефон и почта</small>
           </span>
           <span class="menu-chevron">›</span>
         </button>
 
-        <button class="profile-menu-item glass" data-profile-section="vehicleSection">
-          <span class="section-icon">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m5 11 2-5h10l2 5"/>
-              <path d="M3 11h18v8H3z"/>
-              <path d="M6 19v2M18 19v2M6 15h.01M18 15h.01"/>
-            </svg>
-          </span>
+        <button class="profile-menu-item glass" data-profile-section="vehicleSection" type="button">
+          <span class="section-icon">🚘</span>
           <span class="profile-menu-text">
-            <strong>Мой автомобиль</strong>
-            <small>Марка, год, номер, цвет и фотография</small>
+            <strong>Автомобили</strong>
+            <small>Машина, номер, год и фотография</small>
           </span>
           <span class="menu-chevron">›</span>
         </button>
 
-        <button class="profile-menu-item glass" data-profile-section="tariffSection">
-          <span class="section-icon">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
-            </svg>
-          </span>
+        <button class="profile-menu-item glass" data-profile-section="tariffSection" type="button">
+          <span class="section-icon">₽</span>
           <span class="profile-menu-text">
-            <strong>Настройка тарифа</strong>
-            <small>Стоимость минуты и дополнительные надбавки</small>
+            <strong>Настройки тарифов</strong>
+            <small>Стоимость минуты, ночь и ожидание</small>
           </span>
           <span class="menu-chevron">›</span>
         </button>
 
-        <button class="profile-menu-item glass" data-profile-section="reportsSection">
-          <span class="section-icon">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M7 3h8l4 4v14H5V3h2Z"/>
-              <path d="M14 3v5h5M8 13h8M8 17h8"/>
-            </svg>
-          </span>
+        <button class="profile-menu-item glass" data-profile-section="reportsSection" type="button">
+          <span class="section-icon">▤</span>
           <span class="profile-menu-text">
             <strong>Отчёты</strong>
-            <small>Заработок, поездки и PDF за выбранный период</small>
+            <small>Доходы, поездки и PDF</small>
           </span>
           <span class="menu-chevron">›</span>
         </button>
+
       </div>
+
 
       <!-- ЛИЧНЫЕ ДАННЫЕ -->
       <div class="profile-section" id="personalSection">
-        <button class="back-button" data-profile-back type="button">
-          ‹ Назад к профилю
-        </button>
+
+        <button class="back-button" type="button">‹ Назад</button>
 
         <div class="section-heading">
-          <p class="muted">Информация об аккаунте</p>
           <h2>Личные данные</h2>
+          <p class="section-description">Информация о водителе</p>
         </div>
 
         <div class="profile-card glass">
+
           <label for="firstName">Имя</label>
-          <input id="firstName" type="text" placeholder="Введите имя" autocomplete="given-name">
+          <input id="firstName" type="text" placeholder="Ваше имя" autocomplete="given-name">
 
           <label for="lastName">Фамилия</label>
-          <input id="lastName" type="text" placeholder="Введите фамилию" autocomplete="family-name">
+          <input id="lastName" type="text" placeholder="Ваша фамилия" autocomplete="family-name">
 
           <label for="middleName">Отчество</label>
-          <input id="middleName" type="text" placeholder="Введите отчество">
+          <input id="middleName" type="text" placeholder="Отчество">
 
-          <label for="phone">Номер телефона</label>
-          <input id="phone" type="tel" placeholder="+7 900 000-00-00" autocomplete="tel">
+          <label for="phone">Телефон</label>
+          <input id="phone" type="tel" placeholder="+7">
 
           <label for="email">Электронная почта</label>
-          <input id="email" type="email" placeholder="example@mail.com" autocomplete="email">
+          <input id="email" type="email" placeholder="example@mail.com">
 
           <button class="primary-button" id="savePersonal" type="button">
-            Сохранить личные данные
+            Сохранить данные
           </button>
+
         </div>
+
       </div>
 
-      <!-- АВТОМОБИЛЬ -->
+
+      <!-- АВТОМОБИЛИ -->
       <div class="profile-section" id="vehicleSection">
-        <button class="back-button" data-profile-back type="button">
-          ‹ Назад к профилю
-        </button>
+
+        <button class="back-button" type="button">‹ Назад</button>
 
         <div class="section-heading">
-          <p class="muted">Транспортное средство</p>
-          <h2>Мой автомобиль</h2>
+          <h2>Автомобили</h2>
+          <p class="section-description">Добавляйте и редактируйте свои автомобили</p>
         </div>
 
+        <div id="profileVehicleList"></div>
+
         <div class="vehicle-photo-card glass">
-          <div class="vehicle-photo-preview" id="vehiclePhotoPreview">
-            <img id="vehiclePhoto" alt="Фотография автомобиля" hidden>
+
+          <div class="vehicle-photo-preview">
+
+            <img
+              id="vehiclePhoto"
+              alt="Фотография автомобиля"
+              hidden
+            >
+
             <div class="vehicle-photo-placeholder" id="vehiclePhotoPlaceholder">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m5 11 2-5h10l2 5"/>
-                <path d="M3 11h18v8H3z"/>
-                <path d="M6 19v2M18 19v2"/>
+              <svg viewBox="0 0 24 24">
+                <path d="M5 17h14l1-6-2-5H6l-2 5 1 6Z"/>
+                <path d="M4 11h16M7 17v2m10-2v2"/>
               </svg>
               <span>Фотография автомобиля</span>
             </div>
+
           </div>
 
-          <input id="carPhotoInput" type="file" accept="image/*" hidden>
-
           <button class="secondary-button" id="chooseCarPhoto" type="button">
-            ＋ Добавить фотографию
+            Выбрать фотографию
           </button>
 
-          <button class="text-button" id="removeCarPhoto" type="button" hidden>
+          <input
+            id="carPhotoInput"
+            type="file"
+            accept="image/*"
+            hidden
+          >
+
+          <button class="text-button" id="removeCarPhoto" type="button">
             Удалить фотографию
           </button>
+
         </div>
 
         <div class="profile-card glass">
+
           <label for="carName">Название автомобиля</label>
           <input id="carName" type="text" placeholder="Например, Lada Granta">
 
           <label for="carYear">Год выпуска</label>
-          <input id="carYear" type="number" placeholder="Например, 2022" inputmode="numeric">
+          <input id="carYear" type="number" placeholder="2022">
 
           <label for="carNumber">Государственный номер</label>
-          <input id="carNumber" type="text" placeholder="А000АА 00" autocomplete="off">
+          <input id="carNumber" type="text" placeholder="А000АА 00">
 
           <label for="carColor">Цвет автомобиля</label>
-          <input id="carColor" type="text" placeholder="Например, чёрный">
+          <input id="carColor" type="text" placeholder="Белый">
 
           <button class="primary-button" id="saveVehicle" type="button">
             Сохранить автомобиль
           </button>
+
         </div>
+
       </div>
 
-      <!-- НАСТРОЙКА ТАРИФА -->
+
+      <!-- ТАРИФЫ -->
       <div class="profile-section" id="tariffSection">
-        <button class="back-button" data-profile-back type="button">
-          ‹ Назад к профилю
-        </button>
+
+        <button class="back-button" type="button">‹ Назад</button>
 
         <div class="section-heading">
-          <p class="muted">Персональные расценки</p>
-          <h2>Настройка тарифа</h2>
+          <h2>Настройки тарифов</h2>
           <p class="section-description">
-            Установи стоимость поездки. Таксометр будет использовать эти значения при расчёте заработка.
+            Настройте стоимость поездки. Изменения будут использоваться при расчёте заработка.
           </p>
         </div>
 
         <div class="tariff-main-card glass">
+
           <div class="tariff-icon">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="9"/>
+              <path d="M12 7v5l3 2"/>
             </svg>
           </div>
 
           <p>Основной тариф</p>
           <label for="ratePerMinute">Стоимость одной минуты, ₽</label>
-          <input id="ratePerMinute" type="number" min="0" step="0.01"
-                 inputmode="decimal" placeholder="Например, 20">
-          <small>Базовая стоимость каждой минуты поездки</small>
+          <input id="ratePerMinute" type="number" min="0" step="0.1" placeholder="0">
+
+          <small>Основная стоимость времени поездки</small>
+
         </div>
 
         <div class="tariff-option-card glass">
+
           <div class="tariff-option-heading">
-            <span class="section-icon">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="12" cy="12" r="9"/>
-                <path d="M12 7v5l3 2"/>
-              </svg>
-            </span>
+            <div class="tariff-icon">☾</div>
             <div>
-              <strong>Ночные поездки</strong>
-              <p>Дополнительная надбавка</p>
+              <strong>Ночной тариф</strong>
+              <p>Дополнительная надбавка в ночное время</p>
             </div>
           </div>
 
           <label for="nightSurcharge">Надбавка, %</label>
-          <input id="nightSurcharge" type="number" min="0" step="1"
-                 inputmode="decimal" placeholder="Например, 20">
+          <input id="nightSurcharge" type="number" min="0" step="1" placeholder="0">
 
           <div class="tariff-time-fields">
+
             <div>
               <label for="nightStart">Начало ночного тарифа</label>
               <input id="nightStart" type="time" value="22:00">
             </div>
+
             <div>
               <label for="nightEnd">Окончание ночного тарифа</label>
               <input id="nightEnd" type="time" value="06:00">
             </div>
+
           </div>
+
         </div>
 
         <div class="tariff-option-card glass">
+
           <div class="tariff-option-heading">
-            <span class="section-icon">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <rect x="3" y="4" width="18" height="17" rx="2"/>
-                <path d="M16 2v4M8 2v4M3 10h18"/>
-                <path d="m9 15 2 2 4-4"/>
-              </svg>
-            </span>
+            <div class="tariff-icon">★</div>
             <div>
-              <strong>Праздничные дни</strong>
-              <p>Надбавка в праздничные дни</p>
+              <strong>Праздничный тариф</strong>
+              <p>Дополнительная надбавка в праздники</p>
             </div>
           </div>
 
           <label for="holidaySurcharge">Надбавка, %</label>
-          <input id="holidaySurcharge" type="number" min="0" step="1"
-                 inputmode="decimal" placeholder="Например, 30">
+          <input id="holidaySurcharge" type="number" min="0" step="1" placeholder="0">
 
-          <p class="field-hint">
-            Применение праздничного тарифа и календарь праздников настроим отдельно.
-          </p>
         </div>
 
         <div class="tariff-option-card glass">
+
           <div class="tariff-option-heading">
-            <span class="section-icon">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 3v18M5 8h14M5 16h14"/>
-              </svg>
-            </span>
+            <div class="tariff-icon">＋</div>
             <div>
-              <strong>Дополнительные условия</strong>
-              <p>Другие надбавки</p>
+              <strong>Дополнительная надбавка</strong>
+              <p>Дополнительная стоимость за минуту</p>
             </div>
           </div>
 
-          <label for="otherSurcharge">Дополнительная надбавка, ₽ за минуту</label>
-          <input id="otherSurcharge" type="number" min="0" step="0.01"
-                 inputmode="decimal" placeholder="0">
+          <label for="otherSurcharge">Надбавка за минуту, ₽</label>
+          <input id="otherSurcharge" type="number" min="0" step="0.1" placeholder="0">
+
         </div>
 
-        <button class="primary-button tariff-save-button" id="saveTariff" type="button">
-          Сохранить настройки тарифа
+        <p class="tariff-disclaimer">
+          Ожидание оплачивается отдельно: 1 ₽ за каждую секунду.
+        </p>
+
+        <button class="primary-button" id="saveTariff" type="button">
+          Сохранить тарифы
         </button>
 
-        <p class="tariff-disclaimer">
-          Изменение тарифа не должно менять расчёты уже завершённых поездок.
-        </p>
       </div>
+
 
       <!-- ОТЧЁТЫ -->
       <div class="profile-section" id="reportsSection">
-        <button class="back-button" data-profile-back type="button">
-          ‹ Назад к профилю
-        </button>
+
+        <button class="back-button" type="button">‹ Назад</button>
 
         <div class="section-heading">
-          <p class="muted">Твои финансовые результаты</p>
           <h2>Отчёты</h2>
-          <p class="section-description">
-            Выбери период, чтобы посмотреть заработок и подготовить PDF-отчёт.
-          </p>
+          <p class="section-description">Ваш доход и статистика поездок</p>
         </div>
 
         <div class="report-card glass">
+
           <div class="report-card-info">
-            <div class="section-icon">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M7 3h8l4 4v14H5V3h2Z"/>
-                <path d="M14 3v5h5M8 13h8M8 17h8"/>
-              </svg>
-            </div>
+            <div class="tariff-icon">▤</div>
             <div>
-              <strong>Финансовый отчёт</strong>
-              <p>Статистика и детализация поездок</p>
+              <strong>Период отчёта</strong>
+              <p>Выберите нужный промежуток времени</p>
             </div>
           </div>
 
-          <label for="reportPeriod">Период отчёта</label>
+          <label for="reportPeriod">Показать</label>
+
           <select id="reportPeriod">
-            <option value="day">За сегодня</option>
-            <option value="week">За неделю</option>
-            <option value="month" selected>За месяц</option>
+            <option value="day">Сегодня</option>
+            <option value="week">Эта неделя</option>
+            <option value="month" selected>Этот месяц</option>
             <option value="all">За всё время</option>
           </select>
 
-          <div id="reportPreview" class="report-preview">
+          <div class="report-preview">
+
             <div class="report-preview-item">
-              <span>Поездок</span>
+              <span>Количество поездок</span>
               <strong id="reportTripCount">0</strong>
             </div>
+
             <div class="report-preview-item">
-              <span>Время за рулём</span>
-              <strong id="reportTotalDuration">0 мин</strong>
+              <span>Общее время</span>
+              <strong id="reportTotalDuration">0 сек</strong>
             </div>
+
             <div class="report-preview-item">
-              <span>Заработок</span>
-              <strong><span id="reportTotalEarnings">0</span> ₽</strong>
+              <span>Общий заработок</span>
+              <strong id="reportTotalEarnings">0 ₽</strong>
             </div>
+
           </div>
 
           <button class="primary-button" id="exportReport" type="button">
-            Сформировать PDF-отчёт
+            Сформировать PDF
           </button>
+
         </div>
 
         <div class="report-details-card glass">
-          <h3>Поездки за период</h3>
+          <h3>Поездки за выбранный период</h3>
           <div id="reportTripsList"></div>
         </div>
+
       </div>
 
     </section>
+
+
+    <!-- НИЖНЯЯ НАВИГАЦИЯ -->
+    <nav class="bottom-nav">
+
+      <button class="nav-item active" data-page="homePage" type="button">
+        <svg class="nav-icon" viewBox="0 0 24 24">
+          <path d="m3 10 9-7 9 7"/>
+          <path d="M5 9v12h14V9M9 21v-7h6v7"/>
+        </svg>
+        <span>Главная</span>
+      </button>
+
+      <button class="nav-item" data-page="historyPage" type="button">
+        <svg class="nav-icon" viewBox="0 0 24 24">
+          <path d="M4 5h16M4 12h16M4 19h16"/>
+          <path d="M2 5h.01M2 12h.01M2 19h.01"/>
+        </svg>
+        <span>История</span>
+      </button>
+
+      <button class="nav-item" data-page="chatPage" type="button">
+        <svg class="nav-icon" viewBox="0 0 24 24">
+          <path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/>
+        </svg>
+        <span>Чаты</span>
+      </button>
+
+      <button class="nav-item" data-page="profilePage" type="button">
+        <svg class="nav-icon" viewBox="0 0 24 24">
+          <circle cx="12" cy="8" r="4"/>
+          <path d="M4 21a8 8 0 0 1 16 0"/>
+        </svg>
+        <span>Профиль</span>
+      </button>
+
+    </nav>
+
   </main>
 
-  <!-- АКТИВНАЯ ПОЕЗДКА -->
-  <section class="trip-sheet glass" id="tripSheet">
 
-    <button class="sheet-handle" id="sheetHandle" type="button"
-            aria-label="Свернуть или развернуть панель">
+  <!-- ПАНЕЛЬ АКТИВНОЙ ПОЕЗДКИ -->
+  <section class="trip-sheet" id="tripSheet">
+
+    <button class="sheet-handle" id="sheetHandle" type="button" aria-label="Свернуть или развернуть панель">
       <span></span>
     </button>
 
     <div class="trip-stats">
+
       <div class="trip-stat">
-        <strong id="tripTime">0:00</strong>
+        <strong id="tripTime">0 сек</strong>
         <span>Время поездки</span>
       </div>
 
       <div class="trip-stat">
         <strong><span id="tripEarnings">0</span> ₽</strong>
-        <span>Заработано</span>
+        <span>Заработок</span>
       </div>
+
     </div>
 
     <div class="trip-wait-info" id="tripWaitInfo" hidden>
       <span class="wait-indicator"></span>
-      <span>Ожидание: <strong id="waitTime">0:00</strong></span>
-      <span>Оплата: <strong id="waitEarnings">0 ₽</strong></span>
+      <span>Ожидание</span>
+      <strong id="waitTime">0 сек</strong>
+      <strong id="waitEarnings">0 ₽</strong>
     </div>
 
     <div class="trip-map" id="tripMap">
+      <span class="map-caption">Текущая поездка</span>
+
       <div class="map-road road-one"></div>
       <div class="map-road road-two"></div>
       <div class="map-road road-three"></div>
-      <div class="map-location"><span></span></div>
-      <div class="map-caption">Временная GPS-карта</div>
-      <div class="map-note">Подключение GPS добавим отдельно</div>
+
+      <div class="map-location">
+        <span></span>
+      </div>
+
+      <span class="map-note">Карта поездки</span>
     </div>
 
     <div class="trip-actions">
+
       <button class="wait-button" id="waitButton" type="button">
         <span class="wait-button-icon">Ⅱ</span>
         <span id="waitButtonText">Ожидание</span>
       </button>
 
-      <div class="swipe-control stop-swipe" id="stopSwipe"
-           role="button" tabindex="0"
-           aria-label="Потяни вправо, чтобы завершить поездку">
+      <div class="swipe-control stop-swipe" id="stopSwipe">
         <div class="swipe-progress"></div>
         <span class="swipe-label">Завершить поездку</span>
-        <span class="swipe-hint">Потяни →</span>
-        <span class="swipe-knob" aria-hidden="true">■</span>
+        <span class="swipe-hint">Проведите вправо</span>
+        <div class="swipe-knob">›</div>
       </div>
+
     </div>
+
   </section>
 
-  <!-- НИЖНЯЯ НАВИГАЦИЯ -->
-  <nav class="bottom-nav glass" aria-label="Основная навигация">
 
-    <button class="nav-item active" data-page="homePage" type="button">
-      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="m3 10 9-7 9 7"/>
-        <path d="M5 9v12h14V9M9 21v-7h6v7"/>
-      </svg>
-      <span>Главная</span>
-    </button>
+  <!-- ПОДРОБНОСТИ ПОЕЗДКИ -->
+  <div class="trip-detail-overlay" id="tripDetailOverlay">
 
-    <button class="nav-item" data-page="historyPage" type="button">
-      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
-        <path d="M3 3v5h5M12 7v5l4 2"/>
-      </svg>
-      <span>Поездки</span>
-    </button>
+    <section class="trip-detail-panel">
 
-    <button class="nav-item" data-page="chatPage" type="button">
-      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 21l1.9-5.5a9 9 0 0 1-.9-4A8.5 8.5 0 0 1 12.5 3h.5a8.5 8.5 0 0 1 8 8z"/>
-      </svg>
-      <span>Чаты</span>
-    </button>
+      <div class="trip-detail-handle"></div>
 
-    <button class="nav-item" data-page="profilePage" type="button">
-      <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="12" cy="8" r="4"/>
-        <path d="M4 21a8 8 0 0 1 16 0"/>
-      </svg>
-      <span>Профиль</span>
-    </button>
+      <div class="trip-detail-header">
+        <div>
+          <h2>Поездка</h2>
+          <p id="detailTripDate">Дата поездки</p>
+        </div>
 
-  </nav>
+        <button
+          class="trip-detail-close"
+          id="closeTripDetail"
+          type="button"
+          aria-label="Закрыть"
+        >×</button>
+      </div>
 
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      <div class="trip-detail-total">
+        <span>Итоговая стоимость</span>
+        <strong id="detailTripTotal">0 ₽</strong>
+      </div>
+
+      <div class="trip-detail-section">
+        <h3>Время поездки</h3>
+
+        <div class="trip-detail-row">
+          <span>Выезд</span>
+          <strong id="detailTripStart">—</strong>
+        </div>
+
+        <div class="trip-detail-row">
+          <span>Прибытие</span>
+          <strong id="detailTripEnd">—</strong>
+        </div>
+
+        <div class="trip-detail-row">
+          <span>Продолжительность</span>
+          <strong id="detailTripDuration">—</strong>
+        </div>
+
+        <div class="trip-detail-row">
+          <span>Время ожидания</span>
+          <strong id="detailTripWaitDuration">—</strong>
+        </div>
+
+      </div>
+
+      <div class="trip-detail-section">
+        <h3>Расчёт стоимости</h3>
+
+        <div class="trip-detail-row">
+          <span>Стоимость поездки</span>
+          <strong id="detailMovingPrice">0 ₽</strong>
+        </div>
+
+        <div class="trip-detail-row">
+          <span>Стоимость ожидания</span>
+          <strong id="detailWaitPrice">0 ₽</strong>
+        </div>
+
+        <div class="trip-detail-row total-row">
+          <span>Итого</span>
+          <strong id="detailTripTotalRow">0 ₽</strong>
+        </div>
+
+      </div>
+
+    </section>
+
+  </div>
+
+
+  <!-- УВЕДОМЛЕНИЯ -->
+  <div class="toast" id="toast"></div>
 
   <script src="js/app.js"></script>
+
 </body>
 </html>
