@@ -4,50 +4,46 @@ export function createNavigationController({
   onPageChange = () => {},
   canNavigate = () => true
 }) {
-  const pages = {
-    home: "homePage",
-    history: "historyPage",
-    chats: "chatPage",
-    profile: "profilePage"
-  };
+  const pageIds = [
+    "homePage",
+    "historyPage",
+    "chatPage",
+    "profilePage"
+  ];
 
-  function openPage(pageName) {
-    const pageId = pages[pageName];
+  function openPage(pageId) {
+    if (!pageIds.includes(pageId)) return false;
 
-    if (!pageId) {
-      console.warn(`RUBER GO: неизвестная страница: ${pageName}`);
-      return;
-    }
+    if (!canNavigate(pageId)) return false;
 
-    if (!canNavigate(pageName)) {
-      return;
-    }
-
-    Object.values(pages).forEach((id) => {
+    pageIds.forEach(id => {
       const page = byId(id);
+
       if (page) {
-        page.hidden = id !== pageId;
+        page.classList.toggle("active", id === pageId);
       }
     });
 
-    document.querySelectorAll("[data-page]").forEach((button) => {
+    document.querySelectorAll("[data-page]").forEach(button => {
       button.classList.toggle(
         "active",
-        button.dataset.page === pageName
+        button.dataset.page === pageId
       );
     });
 
-    onPageChange(pageName);
+    onPageChange(pageId);
+
+    return true;
   }
 
   function initializeNavigation() {
-    document.querySelectorAll("[data-page]").forEach((button) => {
+    document.querySelectorAll("[data-page]").forEach(button => {
       button.addEventListener("click", () => {
         openPage(button.dataset.page);
       });
     });
 
-    openPage("home");
+    openPage("homePage");
   }
 
   return {
