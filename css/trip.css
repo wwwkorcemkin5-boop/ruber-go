@@ -1,0 +1,112 @@
+/* RUBER GO — оформление активной поездки */
+
+#tripSheet {
+  position: fixed;
+  z-index: 500;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 18px 20px calc(20px + env(safe-area-inset-bottom));
+  border-radius: 24px 24px 0 0;
+  background: var(--card-bg, #fff);
+  color: var(--text-color, #222);
+  box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.12);
+  transition: height 0.35s ease, transform 0.35s ease;
+}
+
+#tripSheet[hidden] {
+  display: none;
+}
+
+#sheetHandle {
+  width: 44px;
+  height: 5px;
+  margin: 0 auto 18px;
+  border-radius: 10px;
+  background: #bdbdbd;
+  cursor: pointer;
+}
+
+#tripTime {
+  font-size: 34px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+#tripEarnings {
+  font-size: 30px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+#tripWaitInfo {
+  padding: 12px;
+  margin-top: 12px;
+  border-radius: 13px;
+  background: rgba(255, 170, 0, 0.1);
+}
+
+#waitTime,
+#waitEarnings {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+#waitButton,
+#stopSwipe {
+  min-height: 52px;
+  border: 0;
+  border-radius: 15px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+#waitButton {
+  background: #fff0c2;
+  color: #805500;
+}
+
+#stopSwipe {
+  background: #ed5353;
+  color: #fff;
+}
+
+#tripMap {
+  width: 100%;
+  min-height: 180px;
+  overflow: hidden;
+  border-radius: 16px;
+}
+
+#tripSheet.collapsed {
+  padding-bottom: calc(12px + env(safe-area-inset-bottom));
+}
+
+#tripSheet.collapsed #tripMap,
+#tripSheet.collapsed #tripWaitInfo {
+  display: none;
+}
+
+#tripSheet.collapsed #sheetHandle {
+  margin-bottom: 10px;
+}
+
+body.trip-active {
+  overflow: hidden;
+}
+
+@media (max-width: 480px) {
+  #tripSheet {
+    max-height: 95dvh;
+    overflow-y: auto;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  #tripSheet {
+    background: var(--card-bg, #202124);
+    color: var(--text-color, #fff);
+  }
+}
