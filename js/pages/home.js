@@ -1,4 +1,6 @@
 
+import { getPhoto } from "../services/photos.js";
+
 export function createHomeController({
   appData,
   byId,
@@ -6,6 +8,8 @@ export function createHomeController({
   openProfileSection,
   updateMonthlyEarnings = () => {}
 }) {
+  let currentPhotoUrl = null;
+
   function getSelectedVehicle() {
     return (appData.vehicles || []).find(
       (vehicle) => vehicle.id === appData.selectedVehicleId
@@ -30,7 +34,7 @@ export function createHomeController({
     }
   }
 
-  function updateHomeVehicle() {
+  async function updateHomeVehicle() {
     const vehicle = getSelectedVehicle();
 
     const carName = byId("homeCarName");
@@ -40,18 +44,45 @@ export function createHomeController({
         : "Автомобиль не выбран";
     }
 
+    const headerName = byId("headerCarName");
+    if (headerName) {
+      headerName.textContent = vehicle?.name || "Автомобиль";
+    }
+
+    const headerNumber = byId("headerCarNumber");
+    if (headerNumber) {
+      headerNumber.textContent = vehicle?.number || "";
+    }
+
     const photo = byId("homeCarPhoto");
     const placeholder = byId("homeCarPlaceholder");
 
-    if (photo && placeholder) {
-      if (vehicle?.photo) {
-        photo.src = vehicle.photo;
-        photo.hidden = false;
-        placeholder.hidden = true;
-      } else {
-        photo.hidden = true;
-        placeholder.hidden = false;
-      }
+    if (!photo || !placeholder) return;
+
+    if (currentPhotoUrl) {
+      URL.revokeObjectURL(currentPhotoUrl);
+      currentPhotoUrl = null;
+    }
+
+    photo.hidden = true;
+    placeholder.hidden = false;
+
+    if (!vehicle?.photoKey) return;
+
+    try {
+      const blob = await getPhoto(vehicle.photoKey);
+
+      // Проверяем, что за время загрузки автомобиль не сменился.
+      if (getSelectedVehicle()?.id !== vehicle.id) return;
+
+      if (!blob) return;
+
+      currentPhotoUrl = URL.createObjectURL(blob);
+      photo.src = currentPhotoUrl;
+      photo.hidden = false;
+      placeholder.hidden = true;
+    } catch (error) {
+      console.error("Не удалось загрузить фото автомобиля:", error);
     }
   }
 
