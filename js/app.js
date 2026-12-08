@@ -3,8 +3,6 @@
    RUBER GO — ОСНОВНАЯ ЛОГИКА
 ===================================== */
 
-// Пока тариф не согласован, заработок не начисляем.
-// Позже установим реальную ставку.
 const RATE_PER_MINUTE = 0;
 
 let tripStartedAt = null;
@@ -14,69 +12,76 @@ let isTripActive = false;
 const $ = (id) => document.getElementById(id);
 
 const pages = {
-  homePage: "homePage",
-  historyPage: "historyPage",
-  chatPage: "chatPage",
-  profilePage: "profilePage"
+  homePage: true,
+  historyPage: true,
+  chatPage: true,
+  profilePage: true
 };
 
-/* =====================================
-   СОХРАНЕНИЕ ДАННЫХ
-===================================== */
+/* СОХРАНЕНИЕ ДАННЫХ */
 
 function getData() {
+  const emptyData = {
+    name: "",
+    car: "",
+    carNumber: "",
+    trips: []
+  };
+
   try {
-    return JSON.parse(localStorage.getItem("ruberGoData")) || {
-      name: "",
-      car: "",
-      carNumber: "",
-      trips: []
+    const saved = JSON.parse(localStorage.getItem("ruberGoData"));
+    if (!saved || typeof saved !== "object") return emptyData;
+
+    return {
+      ...emptyData,
+      ...saved,
+      trips: Array.isArray(saved.trips) ? saved.trips : []
     };
   } catch {
-    return {
-      name: "",
-      car: "",
-      carNumber: "",
-      trips: []
-    };
+    return emptyData;
   }
 }
 
 function saveData(data) {
-  localStorage.setItem("ruberGoData", JSON.stringify(data));
+  try {
+    localStorage.setItem("ruberGoData", JSON.stringify(data));
+  } catch {
+    showToast("Не удалось сохранить данные");
+  }
 }
 
 let appData = getData();
 
-/* =====================================
-   УВЕДОМЛЕНИЯ
-===================================== */
+/* УВЕДОМЛЕНИЯ */
+
+let toastTimeout = null;
 
 function showToast(message) {
   const toast = $("toast");
+  if (!toast) return;
 
   toast.textContent = message;
   toast.classList.add("visible");
 
-  setTimeout(() => {
+  clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(() => {
     toast.classList.remove("visible");
   }, 2500);
 }
 
-/* =====================================
-   НАВИГАЦИЯ
-===================================== */
+/* НАВИГАЦИЯ */
 
 function openPage(pageId) {
   if (!pages[pageId]) return;
 
   if (isTripActive && pageId !== "homePage") {
-    showToast("Сначала вернись на главный экран");
+    showToast("Во время поездки доступен главный экран");
     return;
   }
 
   document.querySelectorAll(".page").forEach(page => {
     page.classList.remove("active");
+    page.scrollTop = 0;
   });
 
   $(pageId).classList.add("active");
@@ -91,8 +96,6 @@ function openPage(pageId) {
   if (pageId === "historyPage") {
     renderHistory();
   }
-
-  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 document.querySelectorAll(".nav-item").forEach(button => {
@@ -105,9 +108,7 @@ $("avatarButton").addEventListener("click", () => {
   openPage("profilePage");
 });
 
-/* =====================================
-   ПРОФИЛЬ
-===================================== */
+/* ПРОФИЛЬ */
 
 function loadProfile() {
   $("driverName").value = appData.name || "";
@@ -118,7 +119,7 @@ function loadProfile() {
     appData.name || "Водитель";
 
   $("avatarButton").textContent =
-    appData.name ? appData.name[0].toUpperCase() : "Д";
+    appData.name ? appData.name.trim()[0].toUpperCase() : "Д";
 
   $("homeCarName").textContent =
     appData.car || "Автомобиль не добавлен";
@@ -135,9 +136,7 @@ $("saveProfile").addEventListener("click", () => {
   showToast("Данные успешно сохранены");
 });
 
-/* =====================================
-   ЗАРАБОТОК
-===================================== */
+/* ЗАРАБОТОК */
 
 function calculateMonthlyEarnings() {
   const now = new Date();
@@ -146,10 +145,11 @@ function calculateMonthlyEarnings() {
     .filter(trip => {
       const date = new Date(trip.date);
 
-      return date.getMonth() === now.getMonth() &&
-             date.getFullYear() === now.getFullYear();
+      return !Number.isNaN(date.getTime()) &&
+        date.getMonth() === now.getMonth() &&
+        date.getFullYear() === now.getFullYear();
     })
-    .reduce((sum, trip) => sum + trip.earnings, 0);
+    .reduce((sum, trip) => sum + (Number(trip.earnings) || 0), 0);
 }
 
 function updateMonthlyEarnings() {
@@ -157,9 +157,7 @@ function updateMonthlyEarnings() {
     Math.round(calculateMonthlyEarnings()).toLocaleString("ru-RU");
 }
 
-/* =====================================
-   ВРЕМЯ И ДЕНЬГИ
-===================================== */
+/* ВРЕМЯ И ДЕНЬГИ */
 
 function getTripDuration() {
   if (!tripStartedAt) return 0;
@@ -171,9 +169,10 @@ function getTripDuration() {
 }
 
 function formatTime(seconds) {
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  const secs = seconds % 60;
+  const safeSeconds = Math.max(0, Math.floor(seconds || 0));
+  const hours = Math.floor(safeSeconds / 3600);
+  const minutes = Math.floor((safeSeconds % 3600) / 60);
+  const secs = safeSeconds % 60;
 
   if (hours > 0) {
     return `${hours}:${String(minutes).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
@@ -183,9 +182,7 @@ function formatTime(seconds) {
 }
 
 function calculateTripEarnings(seconds) {
-  return Math.floor(
-    (seconds / 60) * RATE_PER_MINUTE
-  );
+  return Math.floor((seconds / 60) * RATE_PER_MINUTE);
 }
 
 function updateTripDisplay() {
@@ -195,14 +192,100 @@ function updateTripDisplay() {
   const earnings = calculateTripEarnings(seconds);
 
   $("tripTime").textContent = formatTime(seconds);
-
-  $("tripEarnings").textContent =
-    earnings.toLocaleString("ru-RU");
+  $("tripEarnings").textContent = earnings.toLocaleString("ru-RU");
 }
 
-/* =====================================
-   НАЧАЛО ПОЕЗДКИ
-===================================== */
+/* УПРАВЛЕНИЕ СВАЙДЕРОМ */
+
+function setupSwipe(element, onComplete) {
+  const knob = element.querySelector(".swipe-knob");
+  const progressBar = element.querySelector(".swipe-progress");
+
+  let pointerId = null;
+  let progress = 0;
+  let maxDistance = 0;
+
+  function resetSwipe() {
+    element.classList.remove("dragging");
+    element.classList.add("returning");
+
+    knob.style.left = "8px";
+    progressBar.style.width = "0%";
+    progress = 0;
+
+    setTimeout(() => {
+      element.classList.remove("returning");
+    }, 300);
+  }
+
+  function moveSwipe(clientX) {
+    const rect = element.getBoundingClientRect();
+    maxDistance = Math.max(0, rect.width - knob.offsetWidth - 16);
+
+    const knobWidth = knob.offsetWidth;
+    const knobCenter = clientX - rect.left - knobWidth / 2;
+
+    progress = maxDistance > 0
+      ? Math.min(1, Math.max(0, (knobCenter - 8) / maxDistance))
+      : 0;
+
+    const left = 8 + maxDistance * progress;
+
+    knob.style.left = `${left}px`;
+    progressBar.style.width =
+      `${((left + knobWidth) / rect.width) * 100}%`;
+  }
+
+  element.addEventListener("pointerdown", event => {
+    if (pointerId !== null) return;
+
+    pointerId = event.pointerId;
+    element.setPointerCapture(pointerId);
+
+    element.classList.remove("returning");
+    element.classList.add("dragging");
+
+    moveSwipe(event.clientX);
+  });
+
+  element.addEventListener("pointermove", event => {
+    if (event.pointerId !== pointerId) return;
+
+    moveSwipe(event.clientX);
+  });
+
+  function finishSwipe(event) {
+    if (event.pointerId !== pointerId) return;
+
+    const completed = progress >= 0.88;
+    pointerId = null;
+
+    element.classList.remove("dragging");
+
+    if (completed) {
+      resetSwipe();
+      onComplete();
+    } else {
+      resetSwipe();
+    }
+  }
+
+  element.addEventListener("pointerup", finishSwipe);
+  element.addEventListener("pointercancel", event => {
+    if (event.pointerId !== pointerId) return;
+    pointerId = null;
+    resetSwipe();
+  });
+
+  element.addEventListener("keydown", event => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      onComplete();
+    }
+  });
+}
+
+/* НАЧАЛО ПОЕЗДКИ */
 
 function startTrip() {
   if (isTripActive) return;
@@ -214,7 +297,7 @@ function startTrip() {
   $("tripSheet").classList.remove("is-collapsed");
 
   $("trackingStatus").textContent = "Поездка активна";
-  $("startContainer").style.display = "none";
+  $("startSwipe").style.display = "none";
 
   updateTripDisplay();
 
@@ -223,16 +306,9 @@ function startTrip() {
   showToast("Поездка началась!");
 }
 
-$("startSwipe").addEventListener("input", (event) => {
-  if (Number(event.target.value) >= 95) {
-    event.target.value = 0;
-    startTrip();
-  }
-});
+setupSwipe($("startSwipe"), startTrip);
 
-/* =====================================
-   ЗАВЕРШЕНИЕ ПОЕЗДКИ
-===================================== */
+/* ЗАВЕРШЕНИЕ ПОЕЗДКИ */
 
 function stopTrip() {
   if (!isTripActive) return;
@@ -246,8 +322,8 @@ function stopTrip() {
   appData.trips.unshift({
     id: Date.now(),
     date: new Date().toISOString(),
-    duration: duration,
-    earnings: earnings
+    duration,
+    earnings
   });
 
   saveData(appData);
@@ -258,11 +334,9 @@ function stopTrip() {
   $("tripSheet").classList.remove("visible");
   $("tripSheet").classList.remove("is-collapsed");
 
-  $("startContainer").style.display = "flex";
+  $("startSwipe").style.display = "flex";
   $("trackingStatus").textContent =
     "Автоматическое отслеживание выключено";
-
-  $("startSwipe").value = 0;
 
   updateMonthlyEarnings();
   renderHistory();
@@ -272,41 +346,47 @@ function stopTrip() {
   );
 }
 
-$("stopTrip").addEventListener("click", stopTrip);
+setupSwipe($("stopSwipe"), stopTrip);
 
-/* =====================================
-   СВОРАЧИВАНИЕ ОКНА ПОЕЗДКИ
-===================================== */
+/* СВОРАЧИВАНИЕ ПАНЕЛИ ПОЕЗДКИ */
 
 const sheet = $("tripSheet");
 const handle = $("sheetHandle");
 
+let handleStartY = null;
+let suppressHandleClick = false;
+
+handle.addEventListener("pointerdown", event => {
+  handleStartY = event.clientY;
+});
+
+handle.addEventListener("pointerup", event => {
+  if (handleStartY === null) return;
+
+  const difference = event.clientY - handleStartY;
+  handleStartY = null;
+
+  if (Math.abs(difference) > 25) {
+    suppressHandleClick = true;
+
+    if (difference > 0) {
+      sheet.classList.add("is-collapsed");
+    } else {
+      sheet.classList.remove("is-collapsed");
+    }
+  }
+});
+
 handle.addEventListener("click", () => {
+  if (suppressHandleClick) {
+    suppressHandleClick = false;
+    return;
+  }
+
   sheet.classList.toggle("is-collapsed");
 });
 
-let touchStartY = 0;
-
-handle.addEventListener("touchstart", event => {
-  touchStartY = event.touches[0].clientY;
-}, { passive: true });
-
-handle.addEventListener("touchend", event => {
-  const touchEndY = event.changedTouches[0].clientY;
-  const difference = touchEndY - touchStartY;
-
-  if (difference > 30) {
-    sheet.classList.add("is-collapsed");
-  }
-
-  if (difference < -30) {
-    sheet.classList.remove("is-collapsed");
-  }
-}, { passive: true });
-
-/* =====================================
-   ИСТОРИЯ ПОЕЗДОК
-===================================== */
+/* ИСТОРИЯ ПОЕЗДОК */
 
 function renderHistory() {
   const container = $("historyList");
@@ -324,11 +404,13 @@ function renderHistory() {
 
   container.innerHTML = appData.trips.map(trip => {
     const date = new Date(trip.date);
+    const duration = Number(trip.duration) || 0;
+    const earnings = Number(trip.earnings) || 0;
 
     return `
       <div class="history-item">
         <div>
-          <strong>${formatTime(trip.duration)}</strong>
+          <strong>${formatTime(duration)}</strong>
           <p>${date.toLocaleDateString("ru-RU")} ·
              ${date.toLocaleTimeString("ru-RU", {
                hour: "2-digit",
@@ -336,7 +418,7 @@ function renderHistory() {
              })}</p>
         </div>
         <div>
-          <strong>${trip.earnings.toLocaleString("ru-RU")} ₽</strong>
+          <strong>${earnings.toLocaleString("ru-RU")} ₽</strong>
           <p>Заработано</p>
         </div>
       </div>
@@ -344,9 +426,7 @@ function renderHistory() {
   }).join("");
 }
 
-/* =====================================
-   ЗАПУСК ПРИЛОЖЕНИЯ
-===================================== */
+/* ЗАПУСК */
 
 function initializeApp() {
   loadProfile();
