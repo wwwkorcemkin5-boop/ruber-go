@@ -46,9 +46,11 @@ export function createVehiclesController({
 
     if (!vehicle) return;
 
+    const previousSelectedId = appData.selectedVehicleId;
     appData.selectedVehicleId = vehicle.id;
 
     if (!saveData()) {
+      appData.selectedVehicleId = previousSelectedId;
       showToast("Не удалось сохранить выбор автомобиля");
       return;
     }
@@ -131,10 +133,10 @@ export function createVehiclesController({
         const dropdown = byId("vehicleDropdown");
         if (dropdown) dropdown.hidden = true;
 
-        const switcherButton = byId("vehicleSwitcherButton");
-        if (switcherButton) {
-          switcherButton.setAttribute("aria-expanded", "false");
-        }
+        byId("vehicleSwitcherButton")?.setAttribute(
+          "aria-expanded",
+          "false"
+        );
       });
 
       container.appendChild(button);
@@ -142,6 +144,8 @@ export function createVehiclesController({
   }
 
   function addVehicle() {
+    const previousSelectedId = appData.selectedVehicleId;
+
     const vehicle = {
       id: makeVehicleId(),
       name: "",
@@ -155,9 +159,10 @@ export function createVehiclesController({
     appData.selectedVehicleId = vehicle.id;
 
     if (!saveData()) {
-      appData.vehicles.pop();
-      appData.selectedVehicleId =
-        appData.vehicles[0]?.id || null;
+      appData.vehicles = appData.vehicles.filter(
+        item => item.id !== vehicle.id
+      );
+      appData.selectedVehicleId = previousSelectedId;
 
       showToast("Не удалось добавить автомобиль");
       return;
@@ -192,6 +197,10 @@ export function createVehiclesController({
     if (!vehicle) {
       vehicle = {
         id: makeVehicleId(),
+        name: "",
+        year: "",
+        number: "",
+        color: "",
         photoKey: null
       };
 
@@ -206,12 +215,13 @@ export function createVehiclesController({
       color: vehicle.color
     };
 
+    const previousSelectedId = appData.selectedVehicleId;
+
     vehicle.name = name;
     vehicle.year = year;
     vehicle.number = number;
     vehicle.color = color;
 
-    const previousSelectedId = appData.selectedVehicleId;
     appData.selectedVehicleId = vehicle.id;
 
     if (!saveData()) {
@@ -265,6 +275,7 @@ export function createVehiclesController({
     if (!saveData()) {
       appData.vehicles = previousVehicles;
       appData.selectedVehicleId = previousSelectedId;
+
       showToast("Не удалось удалить автомобиль");
       return;
     }
@@ -279,7 +290,6 @@ export function createVehiclesController({
 
   function initializeVehicleControls() {
     byId("saveVehicle")?.addEventListener("click", saveVehicle);
-
     byId("addVehicleButton")?.addEventListener("click", addVehicle);
     byId("addCarFromHome")?.addEventListener("click", addVehicle);
 
