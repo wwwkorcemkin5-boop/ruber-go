@@ -1,18 +1,24 @@
 
+"use strict";
+
 /* =========================================
-   RUBER GO — ОСНОВНАЯ ЛОГИКА ПРИЛОЖЕНИЯ
+   RUBER GO — APP LOGIC
 ========================================= */
 
+const STORAGE_KEY = "ruberGoData";
+const PHOTO_DB_NAME = "ruberGoPhotos";
+const PHOTO_STORE_NAME = "photos";
+const WAIT_RATE_PER_SECOND = 1;
+
 const DEFAULT_DATA = {
-  name: "",
-  car: "",
-  carNumber: "",
   firstName: "",
   lastName: "",
   middleName: "",
   phone: "",
   email: "",
+  carName: "",
   carYear: "",
+  carNumber: "",
   carColor: "",
   tariff: {
     perMinute: 0,
@@ -25,119 +31,69 @@ const DEFAULT_DATA = {
   trips: []
 };
 
-const STORAGE_KEY = "ruberGoData";
+let appData = loadData();
 
-let appData = getData();
-let activeTripStart = null;
-let tripTimer = null;
-let toastTimer = null;
-let currentProfileSection = "profileMenu";
+let tripState = {
+  active: false,
+  startTime: null,
+  waitStartTime: null,
+  totalWaitSeconds: 0,
+  waitIntervals: [],
+  timer: null
+};
 
-/* =========================================
-   ХРАНЕНИЕ ДАННЫХ
-========================================= */
+let currentCarPhotoUrl = null;
+let photoDatabasePromise = null;
 
-function getData() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-
-    if (!saved || typeof saved !== "object") {
-      return structuredClone(DEFAULT_DATA);
-    }
-
-    return {
-      ...structuredClone(DEFAULT_DATA),
-      ...saved,
-      tariff: {
-        ...DEFAULT_DATA.tariff,
-        ...(saved.tariff || {})
-      },
-      trips: Array.isArray(saved.trips) ? saved.trips : []
-    };
-  } catch (error) {
-    console.error("Ошибка чтения данных:", error);
-    return structuredClone(DEFAULT_DATA);
-  }
-}
-
-function saveData() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
-    return true;
-  } catch (error) {
-    console.error("Ошибка сохранения:", error);
-    showToast("Не удалось сохранить данные");
-    return false;
-  }
-}
 
 /* =========================================
-   УВЕДОМЛЕНИЯ
+   ОБЩИЕ ФУНКЦИИ
 ========================================= */
+
+function $(id) {
+  return document.getElementById(id);
+}
 
 function showToast(message) {
-  const toast = document.getElementById("toast");
-
-  if (!toast) return;
+  const toast = $("toast");
+  if (!toast) {
+    alert(message);
+    return;
+  }
 
   toast.textContent = message;
   toast.classList.add("show");
 
-  clearTimeout(toastTimer);
-
-  toastTimer = setTimeout(() => {
+  clearTimeout(showToast.timeout);
+  showToast.timeout = setTimeout(() => {
     toast.classList.remove("show");
-  }, 2600);
-}
-
-/* =========================================
-   ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
-========================================= */
-
-function getFullName() {
-  return [
-    appData.firstName,
-    appData.lastName,
-    appData.middleName
-  ].filter(Boolean).join(" ");
-}
-
-function getDriverName() {
-  return getFullName() || appData.name || "Водитель";
+  }, 2800);
 }
 
 function formatMoney(value) {
-  return Math.round(Number(value) || 0).toLocaleString("ru-RU");
+  const amount = Number(value) || 0;
+
+  return new Intl.NumberFormat("ru-RU", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2
+  }).format(amount);
 }
 
-function formatDuration(seconds) {
-  const total = Math.max(0, Math.floor(seconds || 0));
-  const hours = Math.floor(total / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  const remainingSeconds = total % 60;
+function formatDuration(totalSeconds) {
+  const seconds = Math.max(0, Math.floor(totalSeconds));
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remainder = seconds % 60;
 
   if (hours > 0) {
-    return `${hours} ч ${minutes} мин`;
+    return `${hours} ч ${String(minutes).padStart(2, "0")} мин`;
   }
 
   if (minutes > 0) {
-    return `${minutes} мин ${remainingSeconds} сек`;
+    return `${minutes} мин ${String(remainder).padStart(2, "0")} сек`;
   }
 
-  return `${remainingSeconds} сек`;
-}
-
-function formatClock(seconds) {
-  const total = Math.max(0, Math.floor(seconds || 0));
-  const hours = Math.floor(total / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  const remainingSeconds = total % 60;
-
-  if (hours > 0) {
-    return `${hours}:${String(minutes).padStart(2, "0")}:${String(remainingSeconds).padStart(2, "0")}`;
-  }
-
-  return `${minutes}:${String(remainingSeconds).padStart(2, "0")}`;
+  return `${remainder} сек`;
 }
 
 function formatDate(dateValue) {
@@ -154,29 +110,74 @@ function formatDate(dateValue) {
   });
 }
 
-function formatTime(dateValue) {
+function formatDateTime(dateValue) {
   const date = new Date(dateValue);
 
   if (Number.isNaN(date.getTime())) {
-    return "";
+    return "Дата неизвестна";
   }
 
-  return date.toLocaleTimeString("ru-RU", {
+  return date.toLocaleString("ru-RU", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
     hour: "2-digit",
     minute: "2-digit"
   });
 }
 
-function getNumber(value) {
+function safeNumber(value) {
   const number = Number(value);
-  return Number.isFinite(number) && number > 0 ? number : 0;
+  return Number.isFinite(number) ? Math.max(0, number) : 0;
 }
+
+
+/* =========================================
+   СОХРАНЕНИЕ ДАННЫХ
+========================================= */
+
+function loadData() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+
+    if (!saved) {
+      return structuredClone(DEFAULT_DATA);
+    }
+
+    const parsed = JSON.parse(saved);
+
+    return {
+      ...structuredClone(DEFAULT_DATA),
+      ...parsed,
+      tariff: {
+        ...DEFAULT_DATA.tariff,
+        ...(parsed.tariff || {})
+      },
+      trips: Array.isArray(parsed.trips) ? parsed.trips : []
+    };
+  } catch (error) {
+    console.error("Ошибка чтения данных:", error);
+    return structuredClone(DEFAULT_DATA);
+  }
+}
+
+function saveData() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+    return true;
+  } catch (error) {
+    console.error("Ошибка сохранения данных:", error);
+    showToast("Не удалось сохранить данные. Проверьте память браузера.");
+    return false;
+  }
+}
+
 
 /* =========================================
    НАВИГАЦИЯ
 ========================================= */
 
-const pages = [
+const pageIds = [
   "homePage",
   "historyPage",
   "chatPage",
@@ -184,13 +185,13 @@ const pages = [
 ];
 
 function openPage(pageId) {
-  if (activeTripStart && pageId !== "homePage") {
-    showToast("Сначала заверши текущую поездку");
+  if (tripState.active) {
+    showToast("Сначала завершите текущую поездку");
     return;
   }
 
-  pages.forEach(id => {
-    const page = document.getElementById(id);
+  pageIds.forEach(id => {
+    const page = $(id);
     if (page) page.classList.toggle("active", id === pageId);
   });
 
@@ -206,7 +207,7 @@ function openPage(pageId) {
   }
 
   if (pageId === "profilePage") {
-    showProfileSection("profileMenu");
+    showProfileMenu();
   }
 }
 
@@ -216,273 +217,396 @@ document.querySelectorAll(".nav-item").forEach(button => {
   });
 });
 
-document.getElementById("avatarButton")?.addEventListener("click", () => {
-  openPage("profilePage");
-});
+if ($("avatarButton")) {
+  $("avatarButton").addEventListener("click", () => {
+    openPage("profilePage");
+  });
+}
 
-document.getElementById("addCarFromHome")?.addEventListener("click", () => {
-  openPage("profilePage");
-  showProfileSection("vehicleSection");
-});
 
 /* =========================================
-   ПРОФИЛЬ: ПЕРЕКЛЮЧЕНИЕ РАЗДЕЛОВ
+   МЕНЮ ПРОФИЛЯ
 ========================================= */
 
-function showProfileSection(sectionId) {
+function showProfileMenu() {
+  if ($("profileMenu")) {
+    $("profileMenu").hidden = false;
+  }
+
+  document.querySelectorAll(".profile-section").forEach(section => {
+    section.classList.remove("active");
+  });
+}
+
+function openProfileSection(sectionId) {
+  if ($("profileMenu")) {
+    $("profileMenu").hidden = true;
+  }
+
   document.querySelectorAll(".profile-section").forEach(section => {
     section.classList.toggle("active", section.id === sectionId);
   });
 
-  currentProfileSection = sectionId;
+  if (sectionId === "personalSection") {
+    loadPersonalProfile();
+  }
+
+  if (sectionId === "vehicleSection") {
+    loadVehicleProfile();
+  }
+
+  if (sectionId === "tariffSection") {
+    loadTariffSettings();
+  }
+
+  if (sectionId === "reportsSection") {
+    renderReportPreview();
+  }
 }
 
 document.querySelectorAll("[data-profile-section]").forEach(button => {
   button.addEventListener("click", () => {
-    showProfileSection(button.dataset.profileSection);
+    openProfileSection(button.dataset.profileSection);
   });
 });
 
-document.querySelectorAll("[data-profile-back]").forEach(button => {
-  button.addEventListener("click", () => {
-    showProfileSection("profileMenu");
-  });
+document.querySelectorAll(".back-button").forEach(button => {
+  button.addEventListener("click", showProfileMenu);
 });
+
 
 /* =========================================
-   ЗАГРУЗКА И СОХРАНЕНИЕ ЛИЧНЫХ ДАННЫХ
+   ПРОФИЛЬ — ЛИЧНЫЕ ДАННЫЕ
 ========================================= */
 
-function loadProfile() {
-  document.getElementById("firstName").value =
-    appData.firstName || "";
-
-  document.getElementById("lastName").value =
-    appData.lastName || "";
-
-  document.getElementById("middleName").value =
-    appData.middleName || "";
-
-  document.getElementById("phone").value =
-    appData.phone || "";
-
-  document.getElementById("email").value =
-    appData.email || "";
-
-  document.getElementById("carName").value =
-    appData.car || "";
-
-  document.getElementById("carYear").value =
-    appData.carYear || "";
-
-  document.getElementById("carNumber").value =
-    appData.carNumber || "";
-
-  document.getElementById("carColor").value =
-    appData.carColor || "";
-
-  updateProfileDisplay();
-  loadTariff();
+function getFullName() {
+  return [
+    appData.firstName,
+    appData.lastName,
+    appData.middleName
+  ].filter(Boolean).join(" ").trim();
 }
 
-function updateProfileDisplay() {
-  const name = getDriverName();
-  const firstLetter = name.trim().charAt(0).toUpperCase() || "Д";
+function loadPersonalProfile() {
+  const fields = {
+    firstName: appData.firstName,
+    lastName: appData.lastName,
+    middleName: appData.middleName,
+    phone: appData.phone,
+    email: appData.email
+  };
 
-  document.getElementById("driverGreeting").textContent =
-    `Привет, ${appData.firstName || appData.name || "водитель"}!`;
+  Object.entries(fields).forEach(([id, value]) => {
+    if ($(id)) $(id).value = value || "";
+  });
 
-  document.getElementById("profileDisplayName").textContent = name;
-
-  document.getElementById("avatarButton").textContent = firstLetter;
-  document.getElementById("profileAvatar").textContent = firstLetter;
-
-  document.getElementById("homeCarName").textContent =
-    appData.car || "Автомобиль не добавлен";
-
-  document.getElementById("homeCarTitle").textContent =
-    appData.car || "Твой автомобиль";
-
-  document.getElementById("homeCarHint").textContent =
-    appData.carNumber || "Добавь автомобиль в профиле";
+  updateProfileHeader();
 }
 
-document.getElementById("savePersonal")?.addEventListener("click", () => {
-  appData.firstName =
-    document.getElementById("firstName").value.trim();
+function updateProfileHeader() {
+  const fullName = getFullName();
+  const firstName = appData.firstName || "водитель";
 
-  appData.lastName =
-    document.getElementById("lastName").value.trim();
+  if ($("driverGreeting")) {
+    $("driverGreeting").textContent = `Привет, ${firstName}!`;
+  }
 
-  appData.middleName =
-    document.getElementById("middleName").value.trim();
+  if ($("profileDisplayName")) {
+    $("profileDisplayName").textContent = fullName || "Ваш профиль";
+  }
 
-  appData.phone =
-    document.getElementById("phone").value.trim();
+  if ($("profileAvatar")) {
+    $("profileAvatar").textContent =
+      (appData.firstName || "R").charAt(0).toUpperCase();
+  }
 
-  appData.email =
-    document.getElementById("email").value.trim();
+  if ($("avatarButton")) {
+    $("avatarButton").textContent =
+      (appData.firstName || "R").charAt(0).toUpperCase();
+  }
+}
 
-  appData.name = appData.firstName;
+if ($("savePersonal")) {
+  $("savePersonal").addEventListener("click", () => {
+    appData.firstName = $("firstName")?.value.trim() || "";
+    appData.lastName = $("lastName")?.value.trim() || "";
+    appData.middleName = $("middleName")?.value.trim() || "";
+    appData.phone = $("phone")?.value.trim() || "";
+    appData.email = $("email")?.value.trim() || "";
 
-  if (saveData()) {
-    updateProfileDisplay();
+    if (!appData.firstName && !appData.lastName) {
+      showToast("Укажите хотя бы имя или фамилию");
+      return;
+    }
+
+    saveData();
+    updateProfileHeader();
     showToast("Личные данные сохранены");
-  }
-});
+  });
+}
+
 
 /* =========================================
-   АВТОМОБИЛЬ
+   ПРОФИЛЬ — АВТОМОБИЛЬ
 ========================================= */
 
-document.getElementById("saveVehicle")?.addEventListener("click", () => {
-  appData.car = document.getElementById("carName").value.trim();
-  appData.carYear = document.getElementById("carYear").value.trim();
-  appData.carNumber = document.getElementById("carNumber").value.trim();
-  appData.carColor = document.getElementById("carColor").value.trim();
+function loadVehicleProfile() {
+  const fields = {
+    carName: appData.carName,
+    carYear: appData.carYear,
+    carNumber: appData.carNumber,
+    carColor: appData.carColor
+  };
 
-  if (saveData()) {
-    updateProfileDisplay();
-    showToast("Данные автомобиля сохранены");
+  Object.entries(fields).forEach(([id, value]) => {
+    if ($(id)) $(id).value = value || "";
+  });
+
+  updateHomeCar();
+}
+
+function updateHomeCar() {
+  const carName = appData.carName || "Автомобиль не добавлен";
+
+  if ($("homeCarName")) {
+    $("homeCarName").textContent = carName;
   }
-});
+
+  if ($("homeCarTitle")) {
+    $("homeCarTitle").textContent = carName;
+  }
+
+  if ($("homeCarHint")) {
+    $("homeCarHint").textContent = appData.carNumber || "Добавьте автомобиль в профиле";
+  }
+}
+
+if ($("saveVehicle")) {
+  $("saveVehicle").addEventListener("click", () => {
+    appData.carName = $("carName")?.value.trim() || "";
+    appData.carYear = $("carYear")?.value.trim() || "";
+    appData.carNumber = $("carNumber")?.value.trim() || "";
+    appData.carColor = $("carColor")?.value.trim() || "";
+
+    saveData();
+    updateHomeCar();
+    showToast("Информация об автомобиле сохранена");
+  });
+}
+
 
 /* =========================================
-   ФОТОГРАФИЯ: INDEXEDDB
+   ФОТО АВТОМОБИЛЯ — INDEXEDDB
 ========================================= */
-
-const PHOTO_DB_NAME = "ruberGoPhotos";
-const PHOTO_STORE_NAME = "photos";
-const PHOTO_KEY = "carPhoto";
 
 function openPhotoDatabase() {
-  return new Promise((resolve, reject) => {
+  if (photoDatabasePromise) {
+    return photoDatabasePromise;
+  }
+
+  photoDatabasePromise = new Promise((resolve, reject) => {
     if (!("indexedDB" in window)) {
-      reject(new Error("IndexedDB недоступна"));
+      reject(new Error("Браузер не поддерживает IndexedDB"));
       return;
     }
 
     const request = indexedDB.open(PHOTO_DB_NAME, 1);
 
-    request.onupgradeneeded = () => {
-      const database = request.result;
+    request.onupgradeneeded = event => {
+      const db = event.target.result;
 
-      if (!database.objectStoreNames.contains(PHOTO_STORE_NAME)) {
-        database.createObjectStore(PHOTO_STORE_NAME);
+      if (!db.objectStoreNames.contains(PHOTO_STORE_NAME)) {
+        db.createObjectStore(PHOTO_STORE_NAME);
       }
     };
 
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+
+      db.onversionchange = () => {
+        db.close();
+        photoDatabasePromise = null;
+      };
+
+      resolve(db);
+    };
+
+    request.onerror = () => {
+      photoDatabasePromise = null;
+      reject(request.error || new Error("Не удалось открыть хранилище фото"));
+    };
+
+    request.onblocked = () => {
+      console.warn("Открытие хранилища фото заблокировано");
+    };
   });
+
+  return photoDatabasePromise;
 }
 
 async function saveCarPhoto(blob) {
-  const database = await openPhotoDatabase();
+  const db = await openPhotoDatabase();
 
   return new Promise((resolve, reject) => {
-    const transaction = database.transaction(
-      PHOTO_STORE_NAME,
-      "readwrite"
-    );
+    let transaction;
 
-    transaction.objectStore(PHOTO_STORE_NAME).put(blob, PHOTO_KEY);
+    try {
+      transaction = db.transaction(PHOTO_STORE_NAME, "readwrite");
+      transaction.objectStore(PHOTO_STORE_NAME).put(blob, "carPhoto");
+    } catch (error) {
+      reject(error);
+      return;
+    }
 
-    transaction.oncomplete = () => {
-      database.close();
-      resolve(true);
-    };
-
+    transaction.oncomplete = () => resolve(true);
     transaction.onerror = () => {
-      database.close();
-      reject(transaction.error);
+      reject(transaction.error || new Error("Ошибка записи фотографии"));
+    };
+    transaction.onabort = () => {
+      reject(transaction.error || new Error("Сохранение фотографии отменено"));
     };
   });
 }
 
 async function getCarPhoto() {
-  const database = await openPhotoDatabase();
+  const db = await openPhotoDatabase();
 
   return new Promise((resolve, reject) => {
-    const transaction = database.transaction(
-      PHOTO_STORE_NAME,
-      "readonly"
-    );
+    let transaction;
+    let request;
 
-    const request = transaction
-      .objectStore(PHOTO_STORE_NAME)
-      .get(PHOTO_KEY);
+    try {
+      transaction = db.transaction(PHOTO_STORE_NAME, "readonly");
+      request = transaction.objectStore(PHOTO_STORE_NAME).get("carPhoto");
+    } catch (error) {
+      reject(error);
+      return;
+    }
 
-    request.onsuccess = () => {
-      const result = request.result || null;
-      database.close();
-      resolve(result);
-    };
-
+    request.onsuccess = () => resolve(request.result || null);
     request.onerror = () => {
-      database.close();
-      reject(request.error);
+      reject(request.error || new Error("Не удалось прочитать фотографию"));
     };
   });
 }
 
 async function deleteCarPhoto() {
-  const database = await openPhotoDatabase();
+  const db = await openPhotoDatabase();
 
   return new Promise((resolve, reject) => {
-    const transaction = database.transaction(
-      PHOTO_STORE_NAME,
-      "readwrite"
-    );
+    let transaction;
 
-    transaction.objectStore(PHOTO_STORE_NAME).delete(PHOTO_KEY);
+    try {
+      transaction = db.transaction(PHOTO_STORE_NAME, "readwrite");
+      transaction.objectStore(PHOTO_STORE_NAME).delete("carPhoto");
+    } catch (error) {
+      reject(error);
+      return;
+    }
 
-    transaction.oncomplete = () => {
-      database.close();
-      resolve(true);
-    };
-
+    transaction.oncomplete = () => resolve(true);
     transaction.onerror = () => {
-      database.close();
-      reject(transaction.error);
+      reject(transaction.error || new Error("Не удалось удалить фото"));
     };
   });
 }
 
-let carPhotoUrl = null;
+function resizeCarImage(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type.startsWith("image/")) {
+      reject(new Error("Выбранный файл не является изображением"));
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    const image = new Image();
+
+    image.onload = () => {
+      try {
+        const maxSide = 1400;
+        const scale = Math.min(
+          1,
+          maxSide / Math.max(image.width, image.height)
+        );
+
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(image.width * scale));
+        canvas.height = Math.max(1, Math.round(image.height * scale));
+
+        const context = canvas.getContext("2d");
+
+        if (!context) {
+          throw new Error("Не удалось обработать изображение");
+        }
+
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+        canvas.toBlob(blob => {
+          URL.revokeObjectURL(objectUrl);
+
+          if (!blob) {
+            reject(new Error("Не удалось подготовить фотографию"));
+            return;
+          }
+
+          resolve(blob);
+        }, "image/jpeg", 0.82);
+      } catch (error) {
+        URL.revokeObjectURL(objectUrl);
+        reject(error);
+      }
+    };
+
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error("Не удалось открыть изображение"));
+    };
+
+    image.src = objectUrl;
+  });
+}
 
 function displayCarPhoto(blob) {
-  const vehicleImage = document.getElementById("vehiclePhoto");
-  const homeImage = document.getElementById("homeCarPhoto");
-
-  const placeholder = document.getElementById("vehiclePhotoPlaceholder");
-  const removeButton = document.getElementById("removeCarPhoto");
-  const homePlaceholder = document.getElementById("homeCarPlaceholder");
-
-  if (carPhotoUrl) {
-    URL.revokeObjectURL(carPhotoUrl);
-    carPhotoUrl = null;
+  if (currentCarPhotoUrl) {
+    URL.revokeObjectURL(currentCarPhotoUrl);
+    currentCarPhotoUrl = null;
   }
 
+  const homeImage = $("homeCarPhoto");
+  const homePlaceholder = $("homeCarPlaceholder");
+  const profileImage = $("vehiclePhoto");
+  const profilePlaceholder = $("vehiclePhotoPlaceholder");
+
   if (!blob) {
-    vehicleImage.hidden = true;
-    homeImage.hidden = true;
-    placeholder.hidden = false;
-    removeButton.hidden = true;
-    homePlaceholder.hidden = false;
+    if (homeImage) {
+      homeImage.hidden = true;
+      homeImage.removeAttribute("src");
+    }
+
+    if (profileImage) {
+      profileImage.hidden = true;
+      profileImage.removeAttribute("src");
+    }
+
+    if (homePlaceholder) homePlaceholder.hidden = false;
+    if (profilePlaceholder) profilePlaceholder.hidden = false;
     return;
   }
 
-  carPhotoUrl = URL.createObjectURL(blob);
+  currentCarPhotoUrl = URL.createObjectURL(blob);
 
-  vehicleImage.src = carPhotoUrl;
-  homeImage.src = carPhotoUrl;
+  if (homeImage) {
+    homeImage.src = currentCarPhotoUrl;
+    homeImage.hidden = false;
+  }
 
-  vehicleImage.hidden = false;
-  homeImage.hidden = false;
-  placeholder.hidden = true;
-  removeButton.hidden = false;
-  homePlaceholder.hidden = true;
+  if (profileImage) {
+    profileImage.src = currentCarPhotoUrl;
+    profileImage.hidden = false;
+  }
+
+  if (homePlaceholder) homePlaceholder.hidden = true;
+  if (profilePlaceholder) profilePlaceholder.hidden = true;
 }
 
 async function loadCarPhoto() {
@@ -490,221 +614,534 @@ async function loadCarPhoto() {
     const photo = await getCarPhoto();
     displayCarPhoto(photo);
   } catch (error) {
-    console.error("Ошибка загрузки фотографии:", error);
+    console.error("Ошибка загрузки фото:", error);
+    showToast("Не удалось загрузить фото автомобиля");
   }
 }
 
-document.getElementById("chooseCarPhoto")?.addEventListener("click", () => {
-  document.getElementById("carPhotoInput").click();
-});
-
-document.getElementById("carPhotoInput")?.addEventListener("change", async event => {
-  const file = event.target.files?.[0];
-
-  if (!file) return;
-
-  if (!file.type.startsWith("image/")) {
-    showToast("Выбери файл изображения");
-    return;
-  }
-
-  try {
-    const optimizedImage = await optimizeImage(file);
-    await saveCarPhoto(optimizedImage);
-    displayCarPhoto(optimizedImage);
-    showToast("Фотография автомобиля сохранена");
-  } catch (error) {
-    console.error(error);
-    showToast("Не удалось сохранить фотографию");
-  }
-
-  event.target.value = "";
-});
-
-function optimizeImage(file) {
-  return new Promise((resolve, reject) => {
-    const image = new Image();
-    const temporaryUrl = URL.createObjectURL(file);
-
-    image.onload = () => {
-      const maxSide = 1600;
-      const scale = Math.min(
-        1,
-        maxSide / Math.max(image.width, image.height)
-      );
-
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.round(image.width * scale);
-      canvas.height = Math.round(image.height * scale);
-
-      const context = canvas.getContext("2d");
-
-      if (!context) {
-        URL.revokeObjectURL(temporaryUrl);
-        reject(new Error("Не удалось обработать изображение"));
-        return;
-      }
-
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
-
-      canvas.toBlob(blob => {
-        URL.revokeObjectURL(temporaryUrl);
-
-        if (!blob) {
-          reject(new Error("Не удалось создать изображение"));
-          return;
-        }
-
-        resolve(blob);
-      }, "image/jpeg", 0.82);
-    };
-
-    image.onerror = () => {
-      URL.revokeObjectURL(temporaryUrl);
-      reject(new Error("Не удалось открыть изображение"));
-    };
-
-    image.src = temporaryUrl;
+if ($("chooseCarPhoto") && $("carPhotoInput")) {
+  $("chooseCarPhoto").addEventListener("click", () => {
+    $("carPhotoInput").click();
   });
 }
 
-document.getElementById("removeCarPhoto")?.addEventListener("click", async () => {
-  try {
-    await deleteCarPhoto();
-    displayCarPhoto(null);
-    showToast("Фотография удалена");
-  } catch (error) {
-    console.error(error);
-    showToast("Не удалось удалить фотографию");
-  }
-});
+if ($("addCarFromHome")) {
+  $("addCarFromHome").addEventListener("click", () => {
+    openPage("profilePage");
+    openProfileSection("vehicleSection");
+    setTimeout(() => $("carPhotoInput")?.click(), 150);
+  });
+}
+
+if ($("carPhotoInput")) {
+  $("carPhotoInput").addEventListener("change", async event => {
+    const file = event.target.files?.[0];
+
+    if (!file) return;
+
+    if (file.size > 20 * 1024 * 1024) {
+      showToast("Файл слишком большой. Выберите фото до 20 МБ");
+      event.target.value = "";
+      return;
+    }
+
+    showToast("Подготавливаем фотографию...");
+
+    try {
+      const resizedBlob = await resizeCarImage(file);
+      await saveCarPhoto(resizedBlob);
+      displayCarPhoto(resizedBlob);
+      showToast("Фото автомобиля сохранено");
+    } catch (error) {
+      console.error("Ошибка сохранения фото:", error);
+      showToast(`Не удалось сохранить фото: ${error.message || "ошибка хранилища"}`);
+    } finally {
+      event.target.value = "";
+    }
+  });
+}
+
+if ($("removeCarPhoto")) {
+  $("removeCarPhoto").addEventListener("click", async () => {
+    try {
+      await deleteCarPhoto();
+      displayCarPhoto(null);
+      showToast("Фото автомобиля удалено");
+    } catch (error) {
+      console.error("Ошибка удаления фото:", error);
+      showToast("Не удалось удалить фотографию");
+    }
+  });
+}
+
 
 /* =========================================
    ТАРИФЫ
 ========================================= */
 
-function loadTariff() {
-  const tariff = appData.tariff;
+function loadTariffSettings() {
+  const tariff = appData.tariff || DEFAULT_DATA.tariff;
 
-  document.getElementById("ratePerMinute").value =
-    tariff.perMinute ?? 0;
-
-  document.getElementById("nightSurcharge").value =
-    tariff.nightSurcharge ?? 0;
-
-  document.getElementById("nightStart").value =
-    tariff.nightStart || "22:00";
-
-  document.getElementById("nightEnd").value =
-    tariff.nightEnd || "06:00";
-
-  document.getElementById("holidaySurcharge").value =
-    tariff.holidaySurcharge ?? 0;
-
-  document.getElementById("otherSurcharge").value =
-    tariff.otherSurcharge ?? 0;
-}
-
-document.getElementById("saveTariff")?.addEventListener("click", () => {
-  const perMinute = Number(document.getElementById("ratePerMinute").value);
-  const nightSurcharge = Number(document.getElementById("nightSurcharge").value);
-  const holidaySurcharge = Number(document.getElementById("holidaySurcharge").value);
-  const otherSurcharge = Number(document.getElementById("otherSurcharge").value);
-
-  const nightStart = document.getElementById("nightStart").value || "22:00";
-  const nightEnd = document.getElementById("nightEnd").value || "06:00";
-
-  const values = [
-    perMinute,
-    nightSurcharge,
-    holidaySurcharge,
-    otherSurcharge
-  ];
-
-  if (values.some(value => !Number.isFinite(value) || value < 0)) {
-    showToast("Проверь значения тарифа");
-    return;
-  }
-
-  appData.tariff = {
-    perMinute,
-    nightSurcharge,
-    nightStart,
-    nightEnd,
-    holidaySurcharge,
-    otherSurcharge
+  const fields = {
+    ratePerMinute: tariff.perMinute,
+    nightSurcharge: tariff.nightSurcharge,
+    nightStart: tariff.nightStart,
+    nightEnd: tariff.nightEnd,
+    holidaySurcharge: tariff.holidaySurcharge,
+    otherSurcharge: tariff.otherSurcharge
   };
 
-  if (saveData()) {
-    showToast("Настройки тарифа сохранены");
+  Object.entries(fields).forEach(([id, value]) => {
+    if ($(id)) $(id).value = value ?? "";
+  });
+}
+
+if ($("saveTariff")) {
+  $("saveTariff").addEventListener("click", () => {
+    appData.tariff = {
+      perMinute: safeNumber($("ratePerMinute")?.value),
+      nightSurcharge: safeNumber($("nightSurcharge")?.value),
+      nightStart: $("nightStart")?.value || "22:00",
+      nightEnd: $("nightEnd")?.value || "06:00",
+      holidaySurcharge: safeNumber($("holidaySurcharge")?.value),
+      otherSurcharge: safeNumber($("otherSurcharge")?.value)
+    };
+
+    saveData();
+    showToast("Тарифы сохранены");
+    updateTripDisplay();
+  });
+}
+
+function isNightTime(date) {
+  const tariff = appData.tariff || DEFAULT_DATA.tariff;
+  const start = tariff.nightStart || "22:00";
+  const end = tariff.nightEnd || "06:00";
+
+  const toMinutes = value => {
+    const parts = value.split(":").map(Number);
+    return (parts[0] || 0) * 60 + (parts[1] || 0);
+  };
+
+  const currentMinutes = date.getHours() * 60 + date.getMinutes();
+  const startMinutes = toMinutes(start);
+  const endMinutes = toMinutes(end);
+
+  if (startMinutes === endMinutes) return false;
+
+  if (startMinutes > endMinutes) {
+    return currentMinutes >= startMinutes || currentMinutes < endMinutes;
   }
-});
+
+  return currentMinutes >= startMinutes && currentMinutes < endMinutes;
+}
+
 
 /* =========================================
    РАСЧЁТ СТОИМОСТИ ПОЕЗДКИ
 ========================================= */
 
-function isNightTime(date, startTime, endTime) {
-  const current = date.getHours() * 60 + date.getMinutes();
+function getMovingIntervals(now) {
+  if (!tripState.startTime) return [];
 
-  const [startHour, startMinute] = startTime.split(":").map(Number);
-  const [endHour, endMinute] = endTime.split(":").map(Number);
+  const intervals = [];
+  let cursor = tripState.startTime;
 
-  const start = startHour * 60 + startMinute;
-  const end = endHour * 60 + endMinute;
+  const waits = [...tripState.waitIntervals];
 
-  if (start === end) return false;
-
-  if (start < end) {
-    return current >= start && current < end;
+  if (tripState.waitStartTime) {
+    waits.push({
+      start: tripState.waitStartTime,
+      end: now
+    });
   }
 
-  return current >= start || current < end;
-}
+  waits.sort((a, b) => a.start - b.start);
 
-function calculateTripEarnings(seconds, startTimestamp = activeTripStart) {
-  if (!startTimestamp || !seconds) return 0;
+  waits.forEach(wait => {
+    const waitStart = Math.max(cursor, wait.start);
+    const waitEnd = Math.min(now, wait.end);
 
-  const tariff = appData.tariff;
-  const baseRate = getNumber(tariff.perMinute);
-  const nightPercent = getNumber(tariff.nightSurcharge);
-  const extraRate = getNumber(tariff.otherSurcharge);
-
-  let total = 0;
-  let elapsed = 0;
-  const durationMs = Math.max(0, seconds) * 1000;
-
-  while (elapsed < durationMs) {
-    const currentTime = startTimestamp + elapsed;
-    const date = new Date(currentTime);
-
-    const nextMinute = Math.floor(currentTime / 60000) * 60000 + 60000;
-    const segmentMs = Math.min(
-      durationMs - elapsed,
-      nextMinute - currentTime
-    );
-
-    let minuteRate = baseRate + extraRate;
-
-    if (isNightTime(date, tariff.nightStart || "22:00", tariff.nightEnd || "06:00")) {
-      minuteRate += baseRate * nightPercent / 100;
+    if (waitStart > cursor) {
+      intervals.push({
+        start: cursor,
+        end: waitStart
+      });
     }
 
-    total += minuteRate * (segmentMs / 60000);
-    elapsed += segmentMs;
+    cursor = Math.max(cursor, waitEnd);
+  });
+
+  if (cursor < now) {
+    intervals.push({
+      start: cursor,
+      end: now
+    });
   }
 
-  return Math.round(total * 100) / 100;
+  return intervals;
 }
 
-/*
-  Праздничная надбавка сохраняется в настройках.
-  Автоматическое применение потребует календаря праздничных дней
-  для выбранной страны. Не считаем обычные выходные праздниками.
-*/
+function calculateMovingEarnings(now) {
+  const tariff = appData.tariff || DEFAULT_DATA.tariff;
+  const baseRate = safeNumber(tariff.perMinute);
+  const otherRate = safeNumber(tariff.otherSurcharge);
+  const nightPercent = safeNumber(tariff.nightSurcharge);
+
+  const intervals = getMovingIntervals(now);
+  let earnings = 0;
+
+  intervals.forEach(interval => {
+    let cursor = interval.start;
+
+    while (cursor < interval.end) {
+      const date = new Date(cursor);
+
+      // Считаем до следующей границы минуты.
+      const nextMinute =
+        Math.floor(cursor / 60000) * 60000 + 60000;
+
+      const segmentEnd = Math.min(nextMinute, interval.end);
+      const seconds = (segmentEnd - cursor) / 1000;
+
+      let rate = baseRate + otherRate;
+
+      if (isNightTime(date)) {
+        rate += baseRate * nightPercent / 100;
+      }
+
+      earnings += rate * seconds / 60;
+      cursor = segmentEnd;
+    }
+  });
+
+  return earnings;
+}
+
+function getCurrentWaitSeconds(now) {
+  let total = tripState.totalWaitSeconds;
+
+  if (tripState.waitStartTime) {
+    total += Math.max(0, (now - tripState.waitStartTime) / 1000);
+  }
+
+  return Math.floor(total);
+}
+
+function calculateWaitEarnings(now) {
+  return getCurrentWaitSeconds(now) * WAIT_RATE_PER_SECOND;
+}
+
+function calculateTripTotal(now) {
+  return calculateMovingEarnings(now) + calculateWaitEarnings(now);
+}
+
 
 /* =========================================
-   ЗАРАБОТОК ЗА МЕСЯЦ
+   ОТОБРАЖЕНИЕ АКТИВНОЙ ПОЕЗДКИ
+========================================= */
+
+function updateTripDisplay() {
+  if (!tripState.active || !tripState.startTime) return;
+
+  const now = Date.now();
+  const elapsed = Math.floor((now - tripState.startTime) / 1000);
+  const movingEarnings = calculateMovingEarnings(now);
+  const waitSeconds = getCurrentWaitSeconds(now);
+  const waitEarnings = calculateWaitEarnings(now);
+  const total = movingEarnings + waitEarnings;
+
+  if ($("tripTime")) {
+    $("tripTime").textContent = formatDuration(elapsed);
+  }
+
+  if ($("tripEarnings")) {
+    $("tripEarnings").textContent = formatMoney(total);
+  }
+
+  if ($("waitTime")) {
+    $("waitTime").textContent = formatDuration(waitSeconds);
+  }
+
+  if ($("waitEarnings")) {
+    $("waitEarnings").textContent = `${formatMoney(waitEarnings)} ₽`;
+  }
+
+  if ($("tripWaitInfo")) {
+    $("tripWaitInfo").hidden = waitSeconds <= 0 && !tripState.waitStartTime;
+  }
+
+  if ($("waitButtonText")) {
+    $("waitButtonText").textContent =
+      tripState.waitStartTime ? "Продолжить" : "Ожидание";
+  }
+
+  if ($("waitButton")) {
+    $("waitButton").classList.toggle(
+      "waiting",
+      Boolean(tripState.waitStartTime)
+    );
+  }
+}
+
+
+/* =========================================
+   СТАРТ И ЗАВЕРШЕНИЕ ПОЕЗДКИ
+========================================= */
+
+function setTripActiveUI(active) {
+  document.body.classList.toggle("trip-active", active);
+
+  if ($("tripSheet")) {
+    $("tripSheet").classList.toggle("visible", active);
+    $("tripSheet").classList.remove("collapsed");
+  }
+
+  if ($("startSwipe")) {
+    $("startSwipe").hidden = active;
+  }
+
+  if ($("trackingStatus")) {
+    $("trackingStatus").textContent = active
+      ? "Поездка активна"
+      : "Вы не на линии";
+  }
+}
+
+function startTrip() {
+  if (tripState.active) return;
+
+  tripState = {
+    active: true,
+    startTime: Date.now(),
+    waitStartTime: null,
+    totalWaitSeconds: 0,
+    waitIntervals: [],
+    timer: null
+  };
+
+  setTripActiveUI(true);
+  updateTripDisplay();
+
+  tripState.timer = setInterval(updateTripDisplay, 1000);
+
+  showToast("Поездка началась");
+}
+
+function finishTrip() {
+  if (!tripState.active || !tripState.startTime) return;
+
+  const now = Date.now();
+
+  if (tripState.waitStartTime) {
+    tripState.totalWaitSeconds +=
+      (now - tripState.waitStartTime) / 1000;
+
+    tripState.waitIntervals.push({
+      start: tripState.waitStartTime,
+      end: now
+    });
+
+    tripState.waitStartTime = null;
+  }
+
+  const durationSeconds = Math.max(
+    0,
+    Math.floor((now - tripState.startTime) / 1000)
+  );
+
+  const waitSeconds = Math.floor(tripState.totalWaitSeconds);
+  const movingEarnings = calculateMovingEarnings(now);
+  const waitEarnings = waitSeconds * WAIT_RATE_PER_SECOND;
+  const totalEarnings = movingEarnings + waitEarnings;
+
+  const trip = {
+    id: `${now}-${Math.random().toString(36).slice(2, 8)}`,
+    date: new Date(tripState.startTime).toISOString(),
+    endDate: new Date(now).toISOString(),
+    duration: durationSeconds,
+    movingDuration: Math.max(0, durationSeconds - waitSeconds),
+    waitDuration: waitSeconds,
+    waitEarnings,
+    earnings: Number(totalEarnings.toFixed(2))
+  };
+
+  appData.trips.unshift(trip);
+  saveData();
+
+  clearInterval(tripState.timer);
+
+  tripState = {
+    active: false,
+    startTime: null,
+    waitStartTime: null,
+    totalWaitSeconds: 0,
+    waitIntervals: [],
+    timer: null
+  };
+
+  setTripActiveUI(false);
+  updateMonthlyEarnings();
+  renderHistory();
+
+  showToast(`Поездка завершена. Начислено ${formatMoney(totalEarnings)} ₽`);
+}
+
+if ($("startSwipe")) {
+  setupSwipe($("startSwipe"), startTrip);
+}
+
+if ($("stopSwipe")) {
+  setupSwipe($("stopSwipe"), finishTrip);
+}
+
+
+/* =========================================
+   КНОПКА ОЖИДАНИЯ
+========================================= */
+
+if ($("waitButton")) {
+  $("waitButton").addEventListener("click", () => {
+    if (!tripState.active) return;
+
+    const now = Date.now();
+
+    if (!tripState.waitStartTime) {
+      tripState.waitStartTime = now;
+      showToast("Ожидание включено: 1 ₽ в секунду");
+    } else {
+      const waitDuration = (now - tripState.waitStartTime) / 1000;
+
+      tripState.totalWaitSeconds += waitDuration;
+
+      tripState.waitIntervals.push({
+        start: tripState.waitStartTime,
+        end: now
+      });
+
+      tripState.waitStartTime = null;
+
+      showToast("Ожидание завершено. Счётчик поездки продолжен");
+    }
+
+    updateTripDisplay();
+  });
+}
+
+
+/* =========================================
+   СВЕРНУТЬ / РАЗВЕРНУТЬ ПАНЕЛЬ ПОЕЗДКИ
+========================================= */
+
+if ($("sheetHandle")) {
+  $("sheetHandle").addEventListener("click", () => {
+    if ($("tripSheet")) {
+      $("tripSheet").classList.toggle("collapsed");
+    }
+  });
+}
+
+
+/* =========================================
+   ОБРАБОТКА СВАЙПА
+========================================= */
+
+function setupSwipe(element, onComplete) {
+  if (!element) return;
+
+  const knob = element.querySelector(".swipe-knob");
+  const progress = element.querySelector(".swipe-progress");
+
+  if (!knob) return;
+
+  let pointerStartX = 0;
+  let knobStartX = 0;
+  let dragging = false;
+  let completed = false;
+
+  function getMaxDistance() {
+    return Math.max(0, element.clientWidth - knob.offsetWidth - 12);
+  }
+
+  function reset() {
+    knob.style.transition = "left 0.22s ease";
+    knob.style.left = "6px";
+
+    if (progress) {
+      progress.style.transition = "width 0.22s ease";
+      progress.style.width = "0";
+    }
+
+    setTimeout(() => {
+      knob.style.transition = "";
+      if (progress) progress.style.transition = "";
+    }, 230);
+  }
+
+  knob.addEventListener("pointerdown", event => {
+    if (completed) return;
+
+    dragging = true;
+    pointerStartX = event.clientX;
+    knobStartX = knob.offsetLeft;
+
+    knob.setPointerCapture(event.pointerId);
+  });
+
+  knob.addEventListener("pointermove", event => {
+    if (!dragging || completed) return;
+
+    const maxDistance = getMaxDistance();
+    const distance = Math.min(
+      maxDistance,
+      Math.max(0, knobStartX + event.clientX - pointerStartX)
+    );
+
+    knob.style.left = `${6 + distance}px`;
+
+    const ratio = maxDistance > 0 ? distance / maxDistance : 0;
+
+    if (progress) {
+      progress.style.width = `${ratio * 100}%`;
+    }
+  });
+
+  function finishDrag() {
+    if (!dragging) return;
+
+    dragging = false;
+
+    const maxDistance = getMaxDistance();
+    const distance = knob.offsetLeft - 6;
+    const ratio = maxDistance > 0 ? distance / maxDistance : 0;
+
+    if (ratio >= 0.86 && !completed) {
+      completed = true;
+
+      knob.style.left = `${maxDistance + 6}px`;
+
+      if (progress) {
+        progress.style.width = "100%";
+      }
+
+      setTimeout(() => {
+        onComplete();
+        completed = false;
+        reset();
+      }, 120);
+    } else {
+      reset();
+    }
+  }
+
+  knob.addEventListener("pointerup", finishDrag);
+  knob.addEventListener("pointercancel", finishDrag);
+  knob.addEventListener("lostpointercapture", finishDrag);
+}
+
+
+/* =========================================
+   МЕСЯЧНЫЙ ДОХОД
 ========================================= */
 
 function updateMonthlyEarnings() {
@@ -714,359 +1151,352 @@ function updateMonthlyEarnings() {
     const tripDate = new Date(trip.date);
 
     if (
-      tripDate.getMonth() === now.getMonth() &&
-      tripDate.getFullYear() === now.getFullYear()
+      tripDate.getFullYear() === now.getFullYear() &&
+      tripDate.getMonth() === now.getMonth()
     ) {
-      return sum + (Number(trip.earnings) || 0);
+      return sum + safeNumber(trip.earnings);
     }
 
     return sum;
   }, 0);
 
-  document.getElementById("monthlyEarnings").textContent =
-    formatMoney(total);
-}
-
-/* =========================================
-   ОТОБРАЖЕНИЕ АКТИВНОЙ ПОЕЗДКИ
-========================================= */
-
-function updateTripDisplay() {
-  if (!activeTripStart) return;
-
-  const seconds = Math.floor((Date.now() - activeTripStart) / 1000);
-  const earnings = calculateTripEarnings(seconds);
-
-  document.getElementById("tripTime").textContent =
-    formatClock(seconds);
-
-  document.getElementById("tripEarnings").textContent =
-    formatMoney(earnings);
-}
-
-/* =========================================
-   СЛАЙДЕРЫ НАЧАЛА И ОКОНЧАНИЯ ПОЕЗДКИ
-========================================= */
-
-function setupSwipe(element, onComplete) {
-  if (!element) return;
-
-  const knob = element.querySelector(".swipe-knob");
-  const progress = element.querySelector(".swipe-progress");
-
-  let dragging = false;
-  let startX = 0;
-  let currentX = 0;
-  let completed = false;
-
-  const maxTravel = () => {
-    return Math.max(0, element.clientWidth - knob.offsetWidth - 12);
-  };
-
-  function reset() {
-    currentX = 0;
-    knob.style.transform = "translateX(0px)";
-    progress.style.width = "0px";
-    dragging = false;
+  if ($("monthlyEarnings")) {
+    $("monthlyEarnings").textContent = formatMoney(total);
   }
-
-  function pointerDown(event) {
-    if (completed) return;
-
-    dragging = true;
-    startX = event.clientX - currentX;
-
-    element.setPointerCapture?.(event.pointerId);
-  }
-
-  function pointerMove(event) {
-    if (!dragging || completed) return;
-
-    const max = maxTravel();
-    currentX = Math.max(0, Math.min(max, event.clientX - startX));
-
-    knob.style.transform = `translateX(${currentX}px)`;
-    progress.style.width = `${currentX + knob.offsetWidth + 6}px`;
-
-    if (max > 0 && currentX / max >= 0.88) {
-      completed = true;
-      dragging = false;
-
-      reset();
-      onComplete();
-
-      setTimeout(() => {
-        completed = false;
-      }, 500);
-    }
-  }
-
-  function pointerUp() {
-    if (!dragging) return;
-
-    const max = maxTravel();
-
-    if (max > 0 && currentX / max >= 0.88) {
-      completed = true;
-      reset();
-      onComplete();
-
-      setTimeout(() => {
-        completed = false;
-      }, 500);
-    } else {
-      reset();
-    }
-  }
-
-  element.addEventListener("pointerdown", pointerDown);
-  element.addEventListener("pointermove", pointerMove);
-  element.addEventListener("pointerup", pointerUp);
-  element.addEventListener("pointercancel", pointerUp);
-  element.addEventListener("lostpointercapture", pointerUp);
 }
 
-setupSwipe(document.getElementById("startSwipe"), startTrip);
-setupSwipe(document.getElementById("stopSwipe"), stopTrip);
-
-/* =========================================
-   НАЧАЛО ПОЕЗДКИ
-========================================= */
-
-function startTrip() {
-  if (activeTripStart) return;
-
-  activeTripStart = Date.now();
-
-  document.getElementById("tripSheet").classList.add("visible");
-  document.getElementById("startSwipe").style.display = "none";
-
-  document.getElementById("trackingStatus").textContent =
-    "Поездка активна";
-
-  updateTripDisplay();
-
-  clearInterval(tripTimer);
-
-  tripTimer = setInterval(() => {
-    updateTripDisplay();
-  }, 1000);
-
-  showToast("Поездка началась");
-}
-
-/* =========================================
-   ЗАВЕРШЕНИЕ ПОЕЗДКИ
-========================================= */
-
-function stopTrip() {
-  if (!activeTripStart) return;
-
-  const endTime = Date.now();
-  const duration = Math.max(
-    0,
-    Math.floor((endTime - activeTripStart) / 1000)
-  );
-
-  const earnings = calculateTripEarnings(
-    duration,
-    activeTripStart
-  );
-
-  const trip = {
-    id: `${endTime}`,
-    date: new Date(activeTripStart).toISOString(),
-    endDate: new Date(endTime).toISOString(),
-    duration,
-    earnings
-  };
-
-  appData.trips.unshift(trip);
-
-  saveData();
-
-  activeTripStart = null;
-
-  clearInterval(tripTimer);
-  tripTimer = null;
-
-  document.getElementById("tripSheet").classList.remove("visible");
-  document.getElementById("startSwipe").style.display = "flex";
-
-  document.getElementById("trackingStatus").textContent =
-    "Поездка завершена";
-
-  updateMonthlyEarnings();
-  renderHistory();
-
-  showToast(`Поездка завершена · ${formatMoney(earnings)} ₽`);
-}
-
-/* =========================================
-   ПАНЕЛЬ ПОЕЗДКИ
-========================================= */
-
-document.getElementById("sheetHandle")?.addEventListener("click", () => {
-  const map = document.getElementById("tripMap");
-
-  if (!map) return;
-
-  map.hidden = !map.hidden;
-});
 
 /* =========================================
    ИСТОРИЯ ПОЕЗДОК
 ========================================= */
 
 function renderHistory() {
-  const list = document.getElementById("historyList");
-
+  const list = $("historyList");
   if (!list) return;
+
+  list.innerHTML = "";
 
   if (!appData.trips.length) {
     list.innerHTML = `
       <div class="empty-state">
         <div class="empty-icon">◷</div>
         <h2>Пока нет поездок</h2>
-        <p>Здесь появится история твоих поездок и заработка</p>
+        <p>Завершённые поездки появятся здесь</p>
       </div>
     `;
     return;
   }
 
-  list.innerHTML = appData.trips.map(trip => {
-    const date = formatDate(trip.date);
-    const time = formatTime(trip.date);
-    const duration = formatDuration(trip.duration);
-    const earnings = formatMoney(trip.earnings);
+  appData.trips.forEach(trip => {
+    const item = document.createElement("div");
+    item.className = "history-item";
 
-    return `
-      <article class="history-item">
-        <div class="history-item-info">
-          <div class="history-item-date">
-            ${date}${time ? ` · ${time}` : ""}
-          </div>
-          <div class="history-item-duration">
-            ${duration}
-          </div>
-        </div>
-        <div class="history-item-earnings">
-          ${earnings} ₽
-        </div>
-      </article>
-    `;
-  }).join("");
-}
+    const info = document.createElement("div");
+    info.className = "history-item-info";
 
-/* =========================================
-   PDF-ОТЧЁТ: ПЕЧАТНАЯ ВЕРСИЯ
-========================================= */
+    const date = document.createElement("div");
+    date.className = "history-item-date";
+    date.textContent = formatDateTime(trip.date);
 
-function getReportTrips(period) {
-  const now = new Date();
+    const duration = document.createElement("div");
+    duration.className = "history-item-duration";
 
-  return appData.trips.filter(trip => {
-    const date = new Date(trip.date);
+    const waitText = trip.waitDuration
+      ? ` · ожидание ${formatDuration(trip.waitDuration)}`
+      : "";
 
-    if (Number.isNaN(date.getTime())) return false;
+    duration.textContent =
+      `${formatDuration(trip.duration)}${waitText}`;
 
-    if (period === "all") return true;
+    const earnings = document.createElement("div");
+    earnings.className = "history-item-earnings";
+    earnings.textContent = `${formatMoney(trip.earnings)} ₽`;
 
-    if (period === "day") {
-      return date.toDateString() === now.toDateString();
-    }
-
-    if (period === "week") {
-      const start = new Date(now);
-      start.setDate(now.getDate() - 6);
-      start.setHours(0, 0, 0, 0);
-
-      return date >= start && date <= now;
-    }
-
-    if (period === "month") {
-      return (
-        date.getMonth() === now.getMonth() &&
-        date.getFullYear() === now.getFullYear()
-      );
-    }
-
-    return true;
+    info.append(date, duration);
+    item.append(info, earnings);
+    list.appendChild(item);
   });
 }
 
-function createReport(trips, period) {
-  const totalEarnings = trips.reduce(
-    (sum, trip) => sum + (Number(trip.earnings) || 0),
-    0
-  );
 
-  const totalDuration = trips.reduce(
-    (sum, trip) => sum + (Number(trip.duration) || 0),
-    0
-  );
+/* =========================================
+   ОТЧЁТЫ
+========================================= */
 
-  const periodNames = {
-    day: "За сегодня",
-    week: "За последние 7 дней",
-    month: "За текущий месяц",
-    all: "За всё время"
+function getReportRange(period) {
+  const now = new Date();
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+
+  if (period === "day") {
+    return { start, end: now, title: "За сегодня" };
+  }
+
+  if (period === "week") {
+    const day = start.getDay();
+    const daysFromMonday = (day + 6) % 7;
+    start.setDate(start.getDate() - daysFromMonday);
+
+    return { start, end: now, title: "За эту неделю" };
+  }
+
+  if (period === "month") {
+    start.setDate(1);
+    return { start, end: now, title: "За этот месяц" };
+  }
+
+  return {
+    start: new Date(0),
+    end: now,
+    title: "За всё время"
   };
+}
+
+function getReportTrips() {
+  const period = $("reportPeriod")?.value || "month";
+  const range = getReportRange(period);
+
+  const trips = appData.trips.filter(trip => {
+    const date = new Date(trip.date);
+    return date >= range.start && date <= range.end;
+  });
+
+  return { trips, range };
+}
+
+function renderReportPreview() {
+  const { trips, range } = getReportTrips();
+
+  const count = trips.length;
+  const duration = trips.reduce(
+    (sum, trip) => sum + safeNumber(trip.duration),
+    0
+  );
+  const earnings = trips.reduce(
+    (sum, trip) => sum + safeNumber(trip.earnings),
+    0
+  );
+
+  if ($("reportTripCount")) {
+    $("reportTripCount").textContent = String(count);
+  }
+
+  if ($("reportTotalDuration")) {
+    $("reportTotalDuration").textContent = formatDuration(duration);
+  }
+
+  if ($("reportTotalEarnings")) {
+    $("reportTotalEarnings").textContent = `${formatMoney(earnings)} ₽`;
+  }
+
+  const list = $("reportTripsList");
+  if (!list) return;
+
+  list.innerHTML = "";
+
+  if (!trips.length) {
+    list.innerHTML = `<div class="report-empty">За этот период поездок нет</div>`;
+    return;
+  }
+
+  trips.forEach(trip => {
+    const item = document.createElement("div");
+    item.className = "report-trip-item";
+
+    const info = document.createElement("div");
+
+    const date = document.createElement("strong");
+    date.textContent = formatDateTime(trip.date);
+
+    const detail = document.createElement("small");
+    detail.textContent =
+      `Длительность: ${formatDuration(trip.duration)} · Ожидание: ${formatDuration(trip.waitDuration || 0)}`;
+
+    const price = document.createElement("div");
+    price.className = "report-trip-price";
+    price.textContent = `${formatMoney(trip.earnings)} ₽`;
+
+    info.append(date, detail);
+    item.append(info, price);
+    list.appendChild(item);
+  });
+}
+
+if ($("reportPeriod")) {
+  $("reportPeriod").addEventListener("change", renderReportPreview);
+}
+
+
+/* =========================================
+   СОЗДАНИЕ ПЕЧАТНОГО ОТЧЁТА
+========================================= */
+
+function exportReport() {
+  const { trips, range } = getReportTrips();
+
+  if (!trips.length) {
+    showToast("За выбранный период пока нет поездок");
+    return;
+  }
+
+  const duration = trips.reduce(
+    (sum, trip) => sum + safeNumber(trip.duration),
+    0
+  );
+
+  const earnings = trips.reduce(
+    (sum, trip) => sum + safeNumber(trip.earnings),
+    0
+  );
+
+  const waitDuration = trips.reduce(
+    (sum, trip) => sum + safeNumber(trip.waitDuration),
+    0
+  );
+
+  const printWindow = window.open("", "_blank");
+
+  if (!printWindow) {
+    showToast("Разрешите открытие окон для создания PDF");
+    return;
+  }
 
   const rows = trips.map((trip, index) => `
     <tr>
       <td>${index + 1}</td>
-      <td>${formatDate(trip.date)} ${formatTime(trip.date)}</td>
-      <td>${formatDuration(trip.duration)}</td>
+      <td>${escapeHtml(formatDateTime(trip.date))}</td>
+      <td>${escapeHtml(formatDuration(trip.duration))}</td>
+      <td>${escapeHtml(formatDuration(trip.waitDuration || 0))}</td>
       <td>${formatMoney(trip.earnings)} ₽</td>
     </tr>
   `).join("");
 
-  const report = document.createElement("div");
-  report.id = "printReport";
+  const fullName = escapeHtml(getFullName() || "Водитель");
+  const car = escapeHtml(appData.carName || "Не указан");
+  const carNumber = escapeHtml(appData.carNumber || "Не указан");
 
-  report.innerHTML = `
-    <div class="print-report-inner">
+  printWindow.document.open();
+  printWindow.document.write(`
+    <!DOCTYPE html>
+    <html lang="ru">
+    <head>
+      <meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <title>RUBER GO — Отчёт</title>
+      <style>
+        * { box-sizing: border-box; }
+        body {
+          margin: 30px;
+          color: #171717;
+          font-family: Arial, sans-serif;
+        }
+        h1 {
+          margin: 0;
+          font-size: 26px;
+          letter-spacing: 3px;
+        }
+        h2 {
+          margin: 8px 0 25px;
+          font-size: 19px;
+        }
+        .muted { color: #777; font-size: 12px; }
+        .summary {
+          display: grid;
+          grid-template-columns: repeat(2, 1fr);
+          gap: 12px;
+          margin: 25px 0;
+        }
+        .summary div {
+          padding: 14px;
+          border: 1px solid #ddd;
+          border-radius: 9px;
+        }
+        .summary span {
+          display: block;
+          margin-bottom: 7px;
+          color: #666;
+          font-size: 11px;
+        }
+        .summary strong { font-size: 18px; }
+        table {
+          width: 100%;
+          margin-top: 20px;
+          border-collapse: collapse;
+          font-size: 11px;
+        }
+        th, td {
+          padding: 10px 7px;
+          border: 1px solid #ddd;
+          text-align: left;
+        }
+        th { background: #f0f0f0; }
+        footer {
+          margin-top: 35px;
+          color: #888;
+          font-size: 10px;
+        }
+        @media print {
+          body { margin: 10mm; }
+        }
+      </style>
+    </head>
+    <body>
       <h1>RUBER GO</h1>
-      <h2>Отчёт о поездках</h2>
-      <p>${periodNames[period] || "Выбранный период"}</p>
-      <p>Водитель: ${escapeHtml(getDriverName())}</p>
-      <hr>
+      <h2>Отчёт о поездках — ${escapeHtml(range.title)}</h2>
 
-      <div class="print-summary">
-        <p><strong>Количество поездок:</strong> ${trips.length}</p>
-        <p><strong>Общее время:</strong> ${escapeHtml(formatDuration(totalDuration))}</p>
-        <p><strong>Общий заработок:</strong> ${formatMoney(totalEarnings)} ₽</p>
+      <p class="muted">Водитель: ${fullName}</p>
+      <p class="muted">Автомобиль: ${car} · ${carNumber}</p>
+      <p class="muted">Дата формирования: ${escapeHtml(formatDateTime(new Date()))}</p>
+
+      <div class="summary">
+        <div>
+          <span>Количество поездок</span>
+          <strong>${trips.length}</strong>
+        </div>
+        <div>
+          <span>Общий доход</span>
+          <strong>${formatMoney(earnings)} ₽</strong>
+        </div>
+        <div>
+          <span>Общее время</span>
+          <strong>${escapeHtml(formatDuration(duration))}</strong>
+        </div>
+        <div>
+          <span>Время ожидания</span>
+          <strong>${escapeHtml(formatDuration(waitDuration))}</strong>
+        </div>
       </div>
 
       <h3>Детализация поездок</h3>
 
-      ${
-        trips.length
-          ? `
-            <table>
-              <thead>
-                <tr>
-                  <th>№</th>
-                  <th>Дата и время</th>
-                  <th>Длительность</th>
-                  <th>Заработок</th>
-                </tr>
-              </thead>
-              <tbody>${rows}</tbody>
-            </table>
-          `
-          : "<p>За выбранный период поездок нет.</p>"
-      }
+      <table>
+        <thead>
+          <tr>
+            <th>№</th>
+            <th>Дата</th>
+            <th>Длительность</th>
+            <th>Ожидание</th>
+            <th>Доход</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
 
-      <hr>
-      <p class="print-footer">
-        Сформировано приложением RUBER GO · ${formatDate(new Date())}
-      </p>
-    </div>
-  `;
+      <footer>
+        RUBER GO · Отчёт сформирован приложением.
+      </footer>
 
-  return report;
+      <script>
+        window.onload = function() {
+          setTimeout(function() {
+            window.print();
+          }, 300);
+        };
+      <\/script>
+    </body>
+    </html>
+  `);
+  printWindow.document.close();
 }
 
 function escapeHtml(value) {
@@ -1083,36 +1513,33 @@ function escapeHtml(value) {
   });
 }
 
-document.getElementById("exportReport")?.addEventListener("click", () => {
-  const period = document.getElementById("reportPeriod").value;
-  const trips = getReportTrips(period);
+if ($("exportReport")) {
+  $("exportReport").addEventListener("click", exportReport);
+}
 
-  document.getElementById("printReport")?.remove();
-
-  const report = createReport(trips, period);
-  document.body.appendChild(report);
-
-  window.print();
-
-  setTimeout(() => {
-    report.remove();
-  }, 1500);
-});
 
 /* =========================================
-   ПЕРВЫЙ ЗАПУСК
+   ЗАПУСК ПРИЛОЖЕНИЯ
 ========================================= */
 
 async function initializeApp() {
-  loadProfile();
+  loadPersonalProfile();
+  loadVehicleProfile();
+  loadTariffSettings();
+
+  updateProfileHeader();
+  updateHomeCar();
   updateMonthlyEarnings();
   renderHistory();
+  renderReportPreview();
 
-  document.getElementById("tripSheet").classList.remove("visible");
+  if ($("tripSheet")) {
+    $("tripSheet").classList.remove("visible");
+  }
+
+  document.body.classList.remove("trip-active");
 
   await loadCarPhoto();
-
-  showProfileSection("profileMenu");
 }
 
 initializeApp();
