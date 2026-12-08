@@ -16,21 +16,14 @@ export function createProfileController({
     "reportsSection"
   ];
 
-  // Открыть нужный раздел профиля.
   function openProfileSection(sectionId) {
-    sections.forEach((id) => {
+    sections.forEach(id => {
       const section = byId(id);
-
-      if (section) {
-        section.hidden = id !== sectionId;
-      }
+      if (section) section.hidden = id !== sectionId;
     });
 
     const menu = byId("profileMenu");
-
-    if (menu) {
-      menu.hidden = sectionId !== "profileMenu";
-    }
+    if (menu) menu.hidden = sectionId !== "profileMenu";
 
     if (sectionId === "reportsSection") {
       loadReport();
@@ -42,7 +35,6 @@ export function createProfileController({
     }
   }
 
-  // Загрузить личные данные.
   function loadPersonalData() {
     const personal = appData.personal || {};
 
@@ -56,18 +48,15 @@ export function createProfileController({
 
     Object.entries(fields).forEach(([id, value]) => {
       const element = byId(id);
-
-      if (element) {
-        element.value = value;
-      }
+      if (element) element.value = value;
     });
 
     updateGreeting();
   }
 
-  // Сохранить личные данные.
   function savePersonalData() {
-    appData.personal = appData.personal || {};
+    const previous = { ...(appData.personal || {}) };
+    const updated = { ...previous };
 
     [
       "firstName",
@@ -75,15 +64,16 @@ export function createProfileController({
       "middleName",
       "phone",
       "email"
-    ].forEach((id) => {
+    ].forEach(id => {
       const element = byId(id);
-
-      if (element) {
-        appData.personal[id] = element.value.trim();
-      }
+      if (element) updated[id] = element.value.trim();
     });
 
+    appData.personal = updated;
+
     if (!saveData()) {
+      appData.personal = previous;
+      loadPersonalData();
       showToast("Не удалось сохранить личные данные");
       return;
     }
@@ -92,16 +82,12 @@ export function createProfileController({
     showToast("Личные данные сохранены");
   }
 
-  // Загрузить настройки тарифов.
   function loadTariffData() {
     const tariff = appData.tariff || {};
 
     const fields = {
       ratePerMinute: tariff.perMinute ?? 0,
-
-      // В HTML поле называется waitRatePerSecond.
       waitRatePerSecond: tariff.waitPerSecond ?? 1,
-
       nightSurcharge: tariff.nightSurcharge ?? 0,
       nightStart: tariff.nightStart || "22:00",
       nightEnd: tariff.nightEnd || "06:00",
@@ -111,20 +97,15 @@ export function createProfileController({
 
     Object.entries(fields).forEach(([id, value]) => {
       const element = byId(id);
-
-      if (element) {
-        element.value = value;
-      }
+      if (element) element.value = value;
     });
 
     const holidayToggle = byId("holidayEnabled");
-
     if (holidayToggle) {
       holidayToggle.checked = Boolean(tariff.holidayEnabled);
     }
   }
 
-  // Получить числовое значение из поля.
   function numberValue(id, fallback = 0) {
     const element = byId(id);
 
@@ -141,57 +122,37 @@ export function createProfileController({
     return value;
   }
 
-  // Сохранить настройки тарифов.
   function saveTariffData() {
-    const perMinute = numberValue("ratePerMinute");
-    const waitPerSecond = numberValue("waitRatePerSecond", 1);
-    const nightSurcharge = numberValue("nightSurcharge");
-    const holidaySurcharge = numberValue("holidaySurcharge");
-    const otherSurcharge = numberValue("otherSurcharge");
+    const values = {
+      perMinute: numberValue("ratePerMinute"),
+      waitPerSecond: numberValue("waitRatePerSecond", 1),
+      nightSurcharge: numberValue("nightSurcharge"),
+      holidaySurcharge: numberValue("holidaySurcharge"),
+      otherSurcharge: numberValue("otherSurcharge")
+    };
 
-    const values = [
-      perMinute,
-      waitPerSecond,
-      nightSurcharge,
-      holidaySurcharge,
-      otherSurcharge
-    ];
-
-    if (values.some(value => value === null)) {
+    if (Object.values(values).some(value => value === null)) {
       showToast("Проверьте значения тарифов");
       return;
     }
 
+    const previous = { ...(appData.tariff || {}) };
+
     const tariff = {
-      ...(appData.tariff || {})
+      ...previous,
+      ...values,
+      nightStart: byId("nightStart")?.value || "22:00",
+      nightEnd: byId("nightEnd")?.value || "06:00",
+      holidayEnabled: byId("holidayEnabled")
+        ? byId("holidayEnabled").checked
+        : Boolean(previous.holidayEnabled)
     };
-
-    tariff.perMinute = perMinute;
-    tariff.waitPerSecond = waitPerSecond;
-    tariff.nightSurcharge = nightSurcharge;
-    tariff.holidaySurcharge = holidaySurcharge;
-    tariff.otherSurcharge = otherSurcharge;
-
-    const nightStart = byId("nightStart");
-    const nightEnd = byId("nightEnd");
-
-    if (nightStart) {
-      tariff.nightStart = nightStart.value || "22:00";
-    }
-
-    if (nightEnd) {
-      tariff.nightEnd = nightEnd.value || "06:00";
-    }
-
-    const holidayToggle = byId("holidayEnabled");
-
-    tariff.holidayEnabled = holidayToggle
-      ? holidayToggle.checked
-      : Boolean(tariff.holidayEnabled);
 
     appData.tariff = tariff;
 
     if (!saveData()) {
+      appData.tariff = previous;
+      loadTariffData();
       showToast("Не удалось сохранить тарифы");
       return;
     }
@@ -199,43 +160,31 @@ export function createProfileController({
     showToast("Тарифы сохранены");
   }
 
-  // Подключить кнопки и обработчики профиля.
   function initializeProfileControls() {
-    const savePersonalButton = byId("savePersonal");
+    byId("savePersonal")?.addEventListener(
+      "click",
+      savePersonalData
+    );
 
-    if (savePersonalButton) {
-      savePersonalButton.addEventListener(
-        "click",
-        savePersonalData
-      );
-    }
+    byId("saveTariff")?.addEventListener(
+      "click",
+      saveTariffData
+    );
 
-    const saveTariffButton = byId("saveTariff");
-
-    if (saveTariffButton) {
-      saveTariffButton.addEventListener(
-        "click",
-        saveTariffData
-      );
-    }
-
-    // Открытие подразделов профиля.
     document.querySelectorAll("[data-profile-section]")
-      .forEach((button) => {
+      .forEach(button => {
         button.addEventListener("click", () => {
           openProfileSection(button.dataset.profileSection);
         });
       });
 
-    // Возврат из подраздела в меню профиля.
     document.querySelectorAll(".profile-section .back-button")
-      .forEach((button) => {
+      .forEach(button => {
         button.addEventListener("click", () => {
           openProfileSection("profileMenu");
         });
       });
 
-    // Первоначальное состояние профиля.
     loadPersonalData();
     loadTariffData();
     openProfileSection("profileMenu");
