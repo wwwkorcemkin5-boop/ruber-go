@@ -93,11 +93,19 @@ export function loadData() {
       ? parsed.personal
       : {};
 
-  const personal = {
-    ...defaults.personal,
-    ...oldPersonal,
-    ...savedPersonal
-  };
+  const personal = {};
+
+Object.keys(defaults.personal).forEach(key => {
+  const savedValue = savedPersonal[key];
+  const oldValue = oldPersonal[key];
+
+  personal[key] =
+    savedValue !== undefined && savedValue !== null && savedValue !== ""
+      ? savedValue
+      : oldValue !== undefined && oldValue !== null
+        ? oldValue
+        : savedValue ?? defaults.personal[key];
+});
 
   // Сохранение старых тарифов и добавление новых настроек.
   const savedTariff =
