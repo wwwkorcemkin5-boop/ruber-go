@@ -1926,3 +1926,15 @@ async function initializeApp() {
 }
 
 initializeApp();
+// Регистрация Service Worker для работы офлайн
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js")
+      .then((registration) => {
+        console.log("RUBER GO: офлайн-режим подключён", registration.scope);
+      })
+      .catch((error) => {
+        console.error("Ошибка подключения офлайн-режима:", error);
+      });
+  });
+}
