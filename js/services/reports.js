@@ -28,10 +28,7 @@ export function getTripEarnings(trip) {
   }
 
   const moving = safeNumber(trip?.movingEarnings);
-  const waiting = safeNumber(
-    trip?.waitEarnings,
-    safeNumber(trip?.waitDuration) 
-  );
+  const waiting = safeNumber(trip?.waitEarnings);
 
   return moving + waiting;
 }
@@ -261,7 +258,7 @@ export function createReportHtml(reportData) {
 
   const tripRows = trips.map((trip, index) => {
     const date = getTripDate(trip);
-    const orderNumber = trip.orderNumber ?? index + 1;
+    const orderNumber = trip.orderNumber ?? trips.length - index;
 
     return `
       <tr>
