@@ -1,0 +1,14 @@
+
+{
+  "id": "./",
+  "name": "RUBER GO — Таксометр",
+  "short_name": "RUBER GO",
+  "description": "Таксометр и учёт поездок водителя",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#080808",
+  "theme_color": "#080808"
+}
