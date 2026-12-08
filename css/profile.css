@@ -1,0 +1,150 @@
+/* RUBER GO — оформление профиля */
+
+#profilePage {
+  padding-bottom: 100px;
+}
+
+#profileMenu,
+#personalSection,
+#vehicleSection,
+#tariffSection,
+#reportsSection {
+  width: 100%;
+}
+
+.profile-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 58px;
+  padding: 14px 16px;
+  margin-bottom: 10px;
+  border: 1px solid rgba(128, 128, 128, 0.15);
+  border-radius: 16px;
+  background: var(--card-bg, #fff);
+  color: var(--text-color, #222);
+  font-size: 16px;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.profile-menu-item:active {
+  transform: scale(0.98);
+}
+
+.profile-menu-item .profile-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin-right: 12px;
+  border-radius: 13px;
+  background: rgba(100, 120, 255, 0.1);
+  font-size: 20px;
+}
+
+.profile-menu-item .profile-menu-title {
+  flex: 1;
+  font-weight: 600;
+}
+
+.profile-input,
+#personalSection input,
+#vehicleSection input,
+#tariffSection input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border: 1px solid rgba(128, 128, 128, 0.25);
+  border-radius: 13px;
+  background: var(--card-bg, #fff);
+  color: var(--text-color, #222);
+  font: inherit;
+  outline: none;
+}
+
+.profile-input:focus,
+#personalSection input:focus,
+#vehicleSection input:focus,
+#tariffSection input:focus {
+  border-color: #687cff;
+  box-shadow: 0 0 0 3px rgba(104, 124, 255, 0.12);
+}
+
+#savePersonal,
+#saveVehicle,
+#saveTariff {
+  width: 100%;
+  min-height: 50px;
+  border: 0;
+  border-radius: 15px;
+  background: #536dfe;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vehicle-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 15px;
+  margin-bottom: 10px;
+  border: 1px solid rgba(128, 128, 128, 0.2);
+  border-radius: 14px;
+  background: var(--card-bg, #fff);
+  color: var(--text-color, #222);
+  text-align: left;
+}
+
+.vehicle-list-item.active {
+  border: 2px solid #536dfe;
+}
+
+#vehiclePhoto {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+  border-radius: 16px;
+}
+
+#vehiclePhotoPlaceholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 140px;
+  border-radius: 16px;
+  background: rgba(128, 128, 128, 0.1);
+}
+
+#tariffSection label {
+  display: block;
+  margin: 14px 0 7px;
+  font-weight: 600;
+}
+
+#holidayEnabled {
+  width: 20px;
+  height: 20px;
+  accent-color: #536dfe;
+}
+
+@media (prefers-color-scheme: dark) {
+  .profile-menu-item,
+  .vehicle-list-item,
+  .profile-input,
+  #personalSection input,
+  #vehicleSection input,
+  #tariffSection input {
+    background: var(--card-bg, #202124);
+    color: var(--text-color, #fff);
+  }
+}
