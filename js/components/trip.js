@@ -32,18 +32,35 @@ export function createTripController({
     return Number.isFinite(rate) && rate >= 0 ? rate : 1;
   }
 
-  // Отображение денег с точностью до копеек.
   function formatAmount(value) {
-    const number = Number(value) || 0;
-
-    return number.toLocaleString("ru-RU", {
+    return (Number(value) || 0).toLocaleString("ru-RU", {
       minimumFractionDigits: 0,
       maximumFractionDigits: 2
     });
   }
 
+  function cloneTrip(trip) {
+    return JSON.parse(JSON.stringify(trip));
+  }
+
   function calculateWaitEarnings(intervals, now = Date.now()) {
     return calculateWaitSeconds(intervals, now) * getWaitRate();
+  }
+
+  function updateWaitingInterface(activeTrip) {
+    const waiting = !!activeTrip?.waiting;
+
+    if (byId("waitButtonText")) {
+      byId("waitButtonText").textContent =
+        waiting ? "Продолжить поездку" : "Ожидание";
+    }
+
+    byId("waitButton")?.classList.toggle("is-waiting", waiting);
+
+    if (byId("trackingStatus")) {
+      byId("trackingStatus").textContent =
+        waiting ? "Ожидание пассажира" : "Вы на линии";
+    }
   }
 
   function updateTripDisplay() {
@@ -59,7 +76,6 @@ export function createTripController({
     );
 
     const intervals = activeTrip.waitIntervals || [];
-
     const waitSeconds = calculateWaitSeconds(intervals, now);
     const waitEarnings = calculateWaitEarnings(intervals, now);
 
@@ -72,31 +88,25 @@ export function createTripController({
 
     const totalEarnings = movingEarnings + waitEarnings;
 
-    const tripTime = byId("tripTime");
-    const tripEarnings = byId("tripEarnings");
-    const waitTime = byId("waitTime");
-    const waitEarningsElement = byId("waitEarnings");
-    const tripWaitInfo = byId("tripWaitInfo");
-
-    if (tripTime) {
-      tripTime.textContent = formatDuration(totalDuration);
+    if (byId("tripTime")) {
+      byId("tripTime").textContent = formatDuration(totalDuration);
     }
 
-    if (tripEarnings) {
-      tripEarnings.textContent = formatAmount(totalEarnings);
+    if (byId("tripEarnings")) {
+      byId("tripEarnings").textContent = formatAmount(totalEarnings);
     }
 
-    if (waitTime) {
-      waitTime.textContent = formatDuration(waitSeconds);
+    if (byId("waitTime")) {
+      byId("waitTime").textContent = formatDuration(waitSeconds);
     }
 
-    if (waitEarningsElement) {
-      waitEarningsElement.textContent =
+    if (byId("waitEarnings")) {
+      byId("waitEarnings").textContent =
         formatAmount(waitEarnings) + " ₽";
     }
 
-    if (tripWaitInfo) {
-      tripWaitInfo.hidden = waitSeconds === 0;
+    if (byId("tripWaitInfo")) {
+      byId("tripWaitInfo").hidden = waitSeconds === 0;
     }
   }
 
@@ -140,7 +150,6 @@ export function createTripController({
       vehicleNumber: vehicle.number || ""
     };
 
-    // Сначала сохраняем поездку, только потом показываем её запуск.
     if (!saveData()) {
       appData.activeTrip = null;
       showToast("Не удалось сохранить поездку. Попробуйте ещё раз.");
@@ -160,37 +169,34 @@ export function createTripController({
       byId("startSwipe").hidden = true;
     }
 
-    if (byId("trackingStatus")) {
-      byId("trackingStatus").textContent = "Вы на линии";
-    }
-
-    if (byId("waitButtonText")) {
-      byId("waitButtonText").textContent = "Ожидание";
-    }
-
-    if (byId("waitButton")) {
-      byId("waitButton").classList.remove("is-waiting");
-    }
-
     if (byId("tripWaitInfo")) {
       byId("tripWaitInfo").hidden = true;
     }
 
+    updateWaitingInterface(appData.activeTrip);
     updateTripDisplay();
 
     clearInterval(tripTimer);
     tripTimer = setInterval(updateTripDisplay, 1000);
 
-    // Сначала большая панель, затем компактная.
     scheduleCollapse();
-
     showToast("Поездка началась");
+  }
+
+  function closeCurrentWaitInterval(activeTrip, endTime) {
+    const intervals = activeTrip.waitIntervals || [];
+    const lastInterval = intervals[intervals.length - 1];
+
+    if (lastInterval && !lastInterval.end) {
+      lastInterval.end = endTime;
+    }
   }
 
   function toggleWaiting() {
     const activeTrip = getActiveTrip();
     if (!activeTrip) return;
 
+    const previousState = cloneTrip(activeTrip);
     const now = new Date();
 
     if (!Array.isArray(activeTrip.waitIntervals)) {
@@ -205,58 +211,32 @@ export function createTripController({
         start: activeTrip.waitStart,
         end: null
       });
+    } else {
+      closeCurrentWaitInterval(activeTrip, now.toISOString());
 
-      if (byId("waitButtonText")) {
-        byId("waitButtonText").textContent = "Продолжить поездку";
-      }
+      activeTrip.waiting = false;
+      activeTrip.waitStart = null;
+    }
 
-      if (byId("waitButton")) {
-        byId("waitButton").classList.add("is-waiting");
-      }
+    if (!saveData()) {
+      appData.activeTrip = previousState;
+      updateWaitingInterface(previousState);
+      updateTripDisplay();
+      showToast("Не удалось сохранить изменения. Состояние восстановлено.");
+      return;
+    }
 
-      if (byId("trackingStatus")) {
-        byId("trackingStatus").textContent = "Ожидание пассажира";
-      }
+    updateWaitingInterface(activeTrip);
+    updateTripDisplay();
 
+    if (activeTrip.waiting) {
       showToast(
         "Ожидание включено: " +
         formatAmount(getWaitRate()) +
         " ₽ за секунду"
       );
     } else {
-      closeCurrentWaitInterval(activeTrip, now.toISOString());
-
-      activeTrip.waiting = false;
-      activeTrip.waitStart = null;
-
-      if (byId("waitButtonText")) {
-        byId("waitButtonText").textContent = "Ожидание";
-      }
-
-      if (byId("waitButton")) {
-        byId("waitButton").classList.remove("is-waiting");
-      }
-
-      if (byId("trackingStatus")) {
-        byId("trackingStatus").textContent = "Вы на линии";
-      }
-
       showToast("Поездка продолжена");
-    }
-
-    if (!saveData()) {
-      showToast("Не удалось сохранить изменения");
-    }
-
-    updateTripDisplay();
-  }
-
-  function closeCurrentWaitInterval(activeTrip, endTime) {
-    const intervals = activeTrip.waitIntervals || [];
-    const lastInterval = intervals[intervals.length - 1];
-
-    if (lastInterval && !lastInterval.end) {
-      lastInterval.end = endTime;
     }
   }
 
@@ -268,6 +248,8 @@ export function createTripController({
       return;
     }
 
+    const previousActiveTrip = cloneTrip(activeTrip);
+    const previousNextOrderNumber = appData.nextOrderNumber;
     const now = new Date();
 
     if (activeTrip.waiting) {
@@ -307,26 +289,25 @@ export function createTripController({
     const trip = {
       id: activeTrip.id,
       orderNumber: Number(appData.nextOrderNumber) || 1,
-
       date: activeTrip.startTime,
       startTime: activeTrip.startTime,
       endTime: now.toISOString(),
-
       duration,
       waitDuration,
       movingDuration: Math.max(0, duration - waitDuration),
-
       movingEarnings: Math.round(movingEarnings * 100) / 100,
       waitEarnings: Math.round(waitEarnings * 100) / 100,
       waitRatePerSecond: getWaitRate(),
       earnings: Math.round(totalEarnings * 100) / 100,
-
       waitIntervals: intervals,
-
       vehicleId: activeTrip.vehicleId,
       vehicleName: activeTrip.vehicleName,
       vehicleNumber: activeTrip.vehicleNumber
     };
+
+    if (!Array.isArray(appData.trips)) {
+      appData.trips = [];
+    }
 
     appData.trips.unshift(trip);
     appData.nextOrderNumber = trip.orderNumber + 1;
@@ -334,8 +315,11 @@ export function createTripController({
 
     if (!saveData()) {
       appData.trips.shift();
-      appData.activeTrip = activeTrip;
-      appData.nextOrderNumber = trip.orderNumber;
+      appData.activeTrip = previousActiveTrip;
+      appData.nextOrderNumber = previousNextOrderNumber;
+
+      updateWaitingInterface(previousActiveTrip);
+      updateTripDisplay();
 
       showToast("Не удалось сохранить поездку. Попробуйте ещё раз.");
       return;
@@ -357,17 +341,7 @@ export function createTripController({
       byId("startSwipe").hidden = false;
     }
 
-    if (byId("trackingStatus")) {
-      byId("trackingStatus").textContent = "Вы не на линии";
-    }
-
-    if (byId("waitButtonText")) {
-      byId("waitButtonText").textContent = "Ожидание";
-    }
-
-    if (byId("waitButton")) {
-      byId("waitButton").classList.remove("is-waiting");
-    }
+    updateWaitingInterface(null);
 
     if (byId("tripWaitInfo")) {
       byId("tripWaitInfo").hidden = true;
@@ -492,8 +466,6 @@ export function createTripController({
         const sheet = byId("tripSheet");
         if (!sheet) return;
 
-        // Если водитель сам управляет панелью,
-        // автоматическое сворачивание отменяется.
         clearTimeout(collapseTimer);
         collapseTimer = null;
 
@@ -520,23 +492,7 @@ export function createTripController({
       byId("startSwipe").hidden = true;
     }
 
-    if (byId("trackingStatus")) {
-      byId("trackingStatus").textContent =
-        activeTrip.waiting ? "Ожидание пассажира" : "Вы на линии";
-    }
-
-    if (byId("waitButtonText")) {
-      byId("waitButtonText").textContent =
-        activeTrip.waiting ? "Продолжить поездку" : "Ожидание";
-    }
-
-    if (byId("waitButton")) {
-      byId("waitButton").classList.toggle(
-        "is-waiting",
-        !!activeTrip.waiting
-      );
-    }
-
+    updateWaitingInterface(activeTrip);
     updateTripDisplay();
 
     clearInterval(tripTimer);
