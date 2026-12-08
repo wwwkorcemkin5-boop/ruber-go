@@ -12,18 +12,57 @@ export function createHistoryController({
   byId,
   showToast
 }) {
+  let searchOrder = "";
+  let sortDirection = "newest";
+
+  function getTrips() {
+    return Array.isArray(appData.trips) ? appData.trips : [];
+  }
+
   function getTripTotal(trip) {
-    if (
-      Number.isFinite(Number(trip.movingEarnings)) ||
-      Number.isFinite(Number(trip.waitEarnings))
-    ) {
+    const hasMoving = trip.movingEarnings !== undefined &&
+      trip.movingEarnings !== null;
+    const hasWaiting = trip.waitEarnings !== undefined &&
+      trip.waitEarnings !== null;
+
+    if (hasMoving || hasWaiting) {
       return calculateTripTotal(
-        trip.movingEarnings || 0,
-        trip.waitEarnings || 0
+        Number(trip.movingEarnings) || 0,
+        Number(trip.waitEarnings) || 0
       );
     }
 
     return Number(trip.earnings) || 0;
+  }
+
+  function getOrderNumber(trip, index) {
+    return Number(trip.orderNumber) || (getTrips().length - index);
+  }
+
+  function getVisibleTrips() {
+    const trips = getTrips().map((trip, index) => ({
+      trip,
+      originalIndex: index,
+      orderNumber: getOrderNumber(trip, index)
+    }));
+
+    const query = searchOrder.trim().replace(/^№/, "");
+
+    const filtered = query
+      ? trips.filter(item =>
+          String(item.orderNumber).includes(query)
+        )
+      : trips;
+
+    filtered.sort((a, b) => {
+      if (sortDirection === "oldest") {
+        return a.originalIndex - b.originalIndex;
+      }
+
+      return b.originalIndex - a.originalIndex;
+    });
+
+    return filtered;
   }
 
   function renderHistory() {
@@ -32,25 +71,30 @@ export function createHistoryController({
 
     container.innerHTML = "";
 
-    const trips = Array.isArray(appData.trips)
-      ? appData.trips
-      : [];
+    const trips = getVisibleTrips();
 
     if (trips.length === 0) {
-      container.innerHTML = `
-        <div class="empty-state">
-          <div class="empty-icon">◷</div>
-          <h2>Пока нет поездок</h2>
-          <p>Здесь появится история ваших поездок</p>
-        </div>
-      `;
+      const empty = document.createElement("div");
+      empty.className = "empty-state";
+
+      const title = document.createElement("h2");
+      title.textContent = searchOrder
+        ? "Заказ не найден"
+        : "Пока нет поездок";
+
+      const description = document.createElement("p");
+      description.textContent = searchOrder
+        ? "Проверьте номер заказа"
+        : "Здесь появится история ваших поездок";
+
+      empty.append(title, description);
+      container.appendChild(empty);
       return;
     }
 
-    trips.forEach((trip, index) => {
+    trips.forEach(({ trip, orderNumber }) => {
       const start = trip.startTime || trip.date;
       const end = trip.endTime || null;
-      const orderNumber = trip.orderNumber || (trips.length - index);
 
       const item = document.createElement("article");
       item.className = "history-item";
@@ -102,10 +146,18 @@ export function createHistoryController({
     });
   }
 
+  function searchHistory(value) {
+    searchOrder = String(value || "");
+    renderHistory();
+  }
+
+  function setSortDirection(direction) {
+    sortDirection = direction === "oldest" ? "oldest" : "newest";
+    renderHistory();
+  }
+
   function showTripDetails(tripId) {
-    const trip = (appData.trips || []).find(
-      item => item.id === tripId
-    );
+    const trip = getTrips().find(item => item.id === tripId);
 
     if (!trip) {
       showToast("Поездка не найдена");
@@ -119,12 +171,11 @@ export function createHistoryController({
     const waitingPrice = Number(trip.waitEarnings) || 0;
     const total = getTripTotal(trip);
 
-    const orderNumber = trip.orderNumber
-      ? `Заказ №${trip.orderNumber}`
-      : "Поездка";
+    const index = getTrips().indexOf(trip);
+    const orderNumber = Number(trip.orderNumber) || (getTrips().length - index);
 
     const values = {
-      detailTripDate: `${orderNumber} · ${formatDate(start)}`,
+      detailTripDate: `Заказ №${orderNumber} · ${formatDate(start)}`,
       detailTripTotal: `${formatMoney(total)} ₽`,
       detailTripStart: formatTime(start),
       detailTripEnd: end ? formatTime(end) : "—",
@@ -143,8 +194,8 @@ export function createHistoryController({
     const overlay = byId("tripDetailOverlay");
 
     if (overlay) {
-      overlay.classList.add("visible");
       overlay.hidden = false;
+      overlay.classList.add("visible");
     }
   }
 
@@ -161,23 +212,21 @@ export function createHistoryController({
     const closeButton = byId("closeTripDetail");
     const overlay = byId("tripDetailOverlay");
 
-    if (closeButton) {
-      closeButton.addEventListener("click", closeTripDetails);
-    }
+    closeButton?.addEventListener("click", closeTripDetails);
 
-    if (overlay) {
-      overlay.addEventListener("click", event => {
-        if (event.target === overlay) {
-          closeTripDetails();
-        }
-      });
-    }
+    overlay?.addEventListener("click", event => {
+      if (event.target === overlay) {
+        closeTripDetails();
+      }
+    });
   }
 
   return {
     renderHistory,
     showTripDetails,
     closeTripDetails,
-    initializeHistoryControls
+    initializeHistoryControls,
+    searchHistory,
+    setSortDirection
   };
 }
