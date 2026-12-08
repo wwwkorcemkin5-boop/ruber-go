@@ -1,14 +1,7 @@
 
 /* =========================================
-   RUBER GO — ОСНОВНЫЕ СТИЛИ
-   iOS DARK GLASS DESIGN
+   RUBER GO — iOS DARK GLASS
 ========================================= */
-
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
 
 :root {
   --bg: #080808;
@@ -18,15 +11,31 @@
   --border: rgba(255,255,255,0.16);
   --red: #ff555e;
   --green: #38e879;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
 body {
-  min-height: 100vh;
+  width: 100%;
+  height: 100%;
   background: var(--bg);
   color: var(--white);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body {
+  position: fixed;
+  inset: 0;
+  min-height: 100%;
 }
 
 button,
@@ -40,18 +49,6 @@ button {
   -webkit-tap-highlight-color: transparent;
 }
 
-.app {
-  width: 100%;
-  max-width: 650px;
-  min-height: 100vh;
-  margin: auto;
-  padding: 24px 22px 125px;
-}
-
-/* =========================================
-   СТЕКЛЯННЫЕ ЭЛЕМЕНТЫ
-========================================= */
-
 .glass {
   background: rgba(255,255,255,0.10);
   border: 1px solid var(--border);
@@ -62,21 +59,66 @@ button {
     0 12px 35px rgba(0,0,0,0.3);
 }
 
-/* =========================================
-   ШАПКА
-========================================= */
+/* ОСНОВНАЯ ОБОЛОЧКА */
+
+.app {
+  position: relative;
+  width: 100%;
+  max-width: 650px;
+  height: 100%;
+  height: 100dvh;
+  margin: 0 auto;
+  overflow: hidden;
+}
+
+/* СТРАНИЦЫ */
+
+.page {
+  display: none;
+  width: 100%;
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding: max(24px, env(safe-area-inset-top)) 22px 150px;
+  animation: pageAppear .25s ease;
+}
+
+.page::-webkit-scrollbar {
+  display: none;
+}
+
+.page.active {
+  display: block;
+}
+
+@keyframes pageAppear {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ШАПКА */
 
 .top-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 42px;
+  min-height: 48px;
 }
 
 .brand {
   font-size: 19px;
   font-weight: 800;
   letter-spacing: 3px;
+  text-align: right;
 }
 
 .brand span {
@@ -84,6 +126,7 @@ button {
 }
 
 .avatar {
+  flex-shrink: 0;
   width: 48px;
   height: 48px;
   border-radius: 50%;
@@ -93,9 +136,7 @@ button {
   font-weight: 700;
 }
 
-/* =========================================
-   ИНФОРМАЦИЯ О ВОДИТЕЛЕ
-========================================= */
+/* ИНФОРМАЦИЯ О ВОДИТЕЛЕ */
 
 .driver-info {
   margin-bottom: 28px;
@@ -118,9 +159,7 @@ button {
   font-size: 16px;
 }
 
-/* =========================================
-   ЗАРАБОТОК
-========================================= */
+/* ЗАРАБОТОК */
 
 .earnings-card {
   padding: 21px;
@@ -139,9 +178,7 @@ button {
   font-size: 27px;
 }
 
-/* =========================================
-   АВТОМОБИЛЬ
-========================================= */
+/* АВТОМОБИЛЬ */
 
 .car-placeholder {
   min-height: 270px;
@@ -175,9 +212,7 @@ button {
   font-size: 13px;
 }
 
-/* =========================================
-   СТАТУС ПОЕЗДКИ
-========================================= */
+/* СТАТУС */
 
 .tracking-status {
   text-align: center;
@@ -186,113 +221,104 @@ button {
   margin: 12px 0 20px;
 }
 
-/* =========================================
-   СВАЙП НАЧАЛА ПОЕЗДКИ
-========================================= */
+/* ОБЩИЙ СВАЙДЕР */
 
-.swipe-container {
+.swipe-control {
+  --swipe-progress: 0;
   position: relative;
-  height: 84px;
-  border-radius: 50px;
+  width: 100%;
+  height: 82px;
+  border-radius: 48px;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
+  isolation: isolate;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  cursor: grab;
+  outline: none;
 }
 
-.swipe-label {
+.swipe-control:active {
+  cursor: grabbing;
+}
+
+.swipe-control:focus-visible {
+  border-color: rgba(255,255,255,.6);
+}
+
+.swipe-progress {
   position: absolute;
-  font-size: 19px;
-  font-weight: 600;
+  z-index: 0;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-radius: inherit;
+  background: rgba(255,255,255,.12);
   pointer-events: none;
 }
 
-.swipe-container input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 1;
-  appearance: none;
-  -webkit-appearance: none;
-  background: transparent;
-  z-index: 2;
-  cursor: grab;
-  touch-action: pan-y;
-}
-
-.swipe-container input::-webkit-slider-runnable-track {
-  height: 100%;
-  background: transparent;
-}
-
-.swipe-container input::-webkit-slider-thumb {
-  appearance: none;
-  -webkit-appearance: none;
-  width: 66px;
-  height: 66px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #777, #292929);
-  border: 2px solid rgba(255,255,255,.4);
-  box-shadow: 0 3px 15px #000;
-  cursor: grab;
-}
-
-.swipe-container input::-moz-range-thumb {
-  width: 62px;
-  height: 62px;
-  border-radius: 50%;
-  background: #444;
-  border: 2px solid rgba(255,255,255,.4);
-  cursor: grab;
+.swipe-label {
+  position: relative;
+  z-index: 1;
+  font-size: 17px;
+  font-weight: 600;
+  pointer-events: none;
+  text-align: center;
+  padding: 0 66px;
 }
 
 .swipe-hint {
   position: absolute;
-  right: 22px;
+  z-index: 1;
+  right: 20px;
   color: var(--gray);
-  font-size: 11px;
+  font-size: 10px;
   pointer-events: none;
 }
 
-/* =========================================
-   СТРАНИЦЫ
-========================================= */
-
-.page {
-  display: none;
-  animation: pageAppear .25s ease;
+.swipe-knob {
+  position: absolute;
+  z-index: 2;
+  left: 8px;
+  top: 8px;
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 35% 30%, #777, #292929);
+  border: 2px solid rgba(255,255,255,.4);
+  box-shadow: 0 3px 15px #000;
+  font-size: 30px;
+  line-height: 1;
+  pointer-events: none;
+  transition: left .25s ease;
 }
 
-.page.active {
-  display: block;
+.swipe-control.dragging .swipe-knob {
+  transition: none;
 }
 
-@keyframes pageAppear {
-  from {
-    opacity: 0;
-    transform: translateY(7px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.swipe-control.returning .swipe-knob,
+.swipe-control.returning .swipe-progress {
+  transition: left .25s ease, width .25s ease;
 }
 
-.page-heading {
-  margin: 25px 0 30px;
+.start-swipe {
+  margin: 0 0 15px;
 }
 
-/* =========================================
-   НИЖНЯЯ НАВИГАЦИЯ
-========================================= */
+/* НИЖНЯЯ НАВИГАЦИЯ */
 
 .bottom-nav {
   position: fixed;
   z-index: 20;
   left: 50%;
-  bottom: max(12px, env(safe-area-inset-bottom));
+  bottom: max(12px, var(--safe-bottom));
   transform: translateX(-50%);
   width: calc(100% - 30px);
   max-width: 600px;
@@ -302,7 +328,7 @@ button {
   justify-content: space-around;
   align-items: center;
   padding: 8px 5px;
-  background: rgba(55,55,55,0.72);
+  background: rgba(55,55,55,0.82);
 }
 
 .nav-item {
@@ -332,9 +358,13 @@ button {
   color: white;
 }
 
-/* =========================================
-   ИСТОРИЯ ПОЕЗДОК
-========================================= */
+/* ЗАГОЛОВКИ РАЗДЕЛОВ */
+
+.page-heading {
+  margin: 25px 0 30px;
+}
+
+/* ИСТОРИЯ */
 
 .history-list {
   display: grid;
@@ -349,6 +379,7 @@ button {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
 }
 
 .history-item strong {
@@ -362,9 +393,7 @@ button {
   margin-top: 5px;
 }
 
-/* =========================================
-   ПУСТЫЕ РАЗДЕЛЫ
-========================================= */
+/* ПУСТЫЕ РАЗДЕЛЫ */
 
 .empty-state {
   margin-top: 100px;
@@ -383,9 +412,7 @@ button {
   margin-bottom: 10px;
 }
 
-/* =========================================
-   ПРОФИЛЬ
-========================================= */
+/* ПРОФИЛЬ */
 
 .profile-card {
   padding: 22px;
@@ -424,9 +451,7 @@ button {
   font-weight: 600;
 }
 
-/* =========================================
-   ОКНО АКТИВНОЙ ПОЕЗДКИ
-========================================= */
+/* ОКНО АКТИВНОЙ ПОЕЗДКИ */
 
 .trip-sheet {
   display: none;
@@ -434,27 +459,23 @@ button {
   z-index: 30;
   left: 12px;
   right: 12px;
-  bottom: 108px;
+  bottom: calc(108px + var(--safe-bottom));
   max-width: 620px;
   margin: auto;
-  height: min(67vh, 580px);
+  height: min(67dvh, 580px);
   min-height: 320px;
   border-radius: 35px;
   padding: 13px 17px 18px;
   flex-direction: column;
   gap: 17px;
   transition: transform .35s ease;
-  background: rgba(42,42,42,.94);
+  background: rgba(42,42,42,.96);
   overflow: hidden;
 }
 
 .trip-sheet.visible {
   display: flex;
 }
-
-/* =========================================
-   РУЧКА ПАНЕЛИ
-========================================= */
 
 .sheet-handle {
   flex-shrink: 0;
@@ -463,6 +484,7 @@ button {
   height: 20px;
   display: grid;
   place-items: center;
+  touch-action: pan-y;
 }
 
 .sheet-handle span {
@@ -473,9 +495,7 @@ button {
   background: rgba(255,255,255,.2);
 }
 
-/* =========================================
-   ВРЕМЯ И ЗАРАБОТОК
-========================================= */
+/* ВРЕМЯ И ЗАРАБОТОК */
 
 .trip-stats {
   flex-shrink: 0;
@@ -509,9 +529,7 @@ button {
   margin: 0 17px;
 }
 
-/* =========================================
-   ВРЕМЕННАЯ КАРТА
-========================================= */
+/* ВРЕМЕННАЯ КАРТА */
 
 .trip-map {
   position: relative;
@@ -519,22 +537,9 @@ button {
   min-height: 100px;
   border-radius: 25px;
   overflow: hidden;
-
   background:
-    linear-gradient(
-      35deg,
-      transparent 47%,
-      #536174 48%,
-      #536174 50%,
-      transparent 51%
-    ),
-    linear-gradient(
-      115deg,
-      transparent 45%,
-      #647187 46%,
-      #647187 48%,
-      transparent 49%
-    ),
+    linear-gradient(35deg, transparent 47%, #536174 48%, #536174 50%, transparent 51%),
+    linear-gradient(115deg, transparent 45%, #647187 46%, #647187 48%, transparent 49%),
     #27374c;
 }
 
@@ -601,37 +606,31 @@ button {
   font-size: 10px;
 }
 
-/* =========================================
-   КРАСНАЯ КНОПКА ЗАВЕРШЕНИЯ
-========================================= */
+/* СВАЙП ЗАВЕРШЕНИЯ */
 
-.stop-button {
+.stop-swipe {
   flex-shrink: 0;
   min-height: 80px;
   border: 1px solid rgba(255,100,100,.3);
-  border-radius: 45px;
   background: rgba(130,40,45,.28);
-  color: #ff666d;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 15px;
-  font-size: 18px;
-  font-weight: 600;
+  color: #ff777d;
 }
 
-.stop-button:active {
-  background: rgba(180,45,50,.5);
-  transform: scale(.98);
+.stop-swipe .swipe-progress {
+  background: rgba(255,75,85,.22);
 }
 
-.stop-icon {
-  font-size: 23px;
+.stop-swipe .swipe-knob {
+  background: radial-gradient(circle at 35% 30%, #ff777d, #8b252b);
+  border-color: rgba(255,130,130,.5);
+  font-size: 19px;
 }
 
-/* =========================================
-   СВОРАЧИВАНИЕ ПАНЕЛИ
-========================================= */
+.stop-swipe .swipe-hint {
+  color: rgba(255,170,170,.65);
+}
+
+/* СВОРАЧИВАНИЕ ПАНЕЛИ */
 
 .trip-sheet.is-collapsed {
   transform: translateY(calc(100% - 115px));
@@ -641,19 +640,13 @@ button {
   display: none;
 }
 
-.trip-sheet.is-collapsed .stop-button {
-  min-height: 58px;
-}
-
-/* =========================================
-   УВЕДОМЛЕНИЯ
-========================================= */
+/* УВЕДОМЛЕНИЯ */
 
 .toast {
   position: fixed;
   z-index: 50;
   left: 50%;
-  bottom: 115px;
+  bottom: calc(115px + var(--safe-bottom));
   transform: translate(-50%, 20px);
   opacity: 0;
   pointer-events: none;
@@ -663,6 +656,8 @@ button {
   padding: 13px 20px;
   font-size: 13px;
   transition: .25s;
+  max-width: calc(100% - 32px);
+  text-align: center;
 }
 
 .toast.visible {
@@ -670,12 +665,10 @@ button {
   transform: translate(-50%, 0);
 }
 
-/* =========================================
-   АДАПТАЦИЯ ПОД ТЕЛЕФОНЫ
-========================================= */
+/* МАЛЕНЬКИЕ ЭКРАНЫ */
 
 @media (max-width: 380px) {
-  .app {
+  .page {
     padding-left: 16px;
     padding-right: 16px;
   }
@@ -692,17 +685,40 @@ button {
     font-size: 24px;
   }
 
-  .stop-button {
+  .swipe-label {
     font-size: 15px;
+  }
+
+  .swipe-hint {
+    right: 13px;
+    font-size: 9px;
   }
 }
 
 @media (min-width: 700px) {
-  .app {
+  .page {
     padding-top: 35px;
   }
 
   .car-placeholder {
     min-height: 310px;
+  }
+}
+
+@media (max-height: 700px) {
+  .car-placeholder {
+    min-height: 180px;
+  }
+
+  .top-header {
+    margin-bottom: 25px;
+  }
+
+  .driver-info {
+    margin-bottom: 18px;
+  }
+
+  .trip-sheet {
+    height: min(70dvh, 520px);
   }
 }
