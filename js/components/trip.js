@@ -1,6 +1,5 @@
 
 import {
-  formatMoney,
   formatDuration,
   calculateWaitSeconds,
   calculateMovingFare
@@ -8,7 +7,6 @@ import {
 
 /**
  * Управление поездками RUBER GO.
- * Данные активной поездки хранятся в appData.activeTrip.
  */
 
 export function createTripController({
@@ -23,6 +21,7 @@ export function createTripController({
   updateMonthlyEarnings
 }) {
   let tripTimer = null;
+  let collapseTimer = null;
 
   function getActiveTrip() {
     return appData.activeTrip || null;
@@ -31,6 +30,16 @@ export function createTripController({
   function getWaitRate() {
     const rate = Number(appData.tariff?.waitPerSecond);
     return Number.isFinite(rate) && rate >= 0 ? rate : 1;
+  }
+
+  // Отображение денег с точностью до копеек.
+  function formatAmount(value) {
+    const number = Number(value) || 0;
+
+    return number.toLocaleString("ru-RU", {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2
+    });
   }
 
   function calculateWaitEarnings(intervals, now = Date.now()) {
@@ -49,45 +58,58 @@ export function createTripController({
       Math.floor((now - start) / 1000)
     );
 
-    const waitSeconds = calculateWaitSeconds(
-      activeTrip.waitIntervals || [],
-      now
-    );
+    const intervals = activeTrip.waitIntervals || [];
 
-    const waitEarnings = calculateWaitEarnings(
-      activeTrip.waitIntervals || [],
-      now
-    );
+    const waitSeconds = calculateWaitSeconds(intervals, now);
+    const waitEarnings = calculateWaitEarnings(intervals, now);
 
     const movingEarnings = calculateMovingFare(
       activeTrip.startTime,
       new Date(now).toISOString(),
-      activeTrip.waitIntervals || [],
+      intervals,
       appData.tariff
     );
 
     const totalEarnings = movingEarnings + waitEarnings;
 
-    if (byId("tripTime")) {
-      byId("tripTime").textContent = formatDuration(totalDuration);
+    const tripTime = byId("tripTime");
+    const tripEarnings = byId("tripEarnings");
+    const waitTime = byId("waitTime");
+    const waitEarningsElement = byId("waitEarnings");
+    const tripWaitInfo = byId("tripWaitInfo");
+
+    if (tripTime) {
+      tripTime.textContent = formatDuration(totalDuration);
     }
 
-    if (byId("tripEarnings")) {
-      byId("tripEarnings").textContent = formatMoney(totalEarnings);
+    if (tripEarnings) {
+      tripEarnings.textContent = formatAmount(totalEarnings);
     }
 
-    if (byId("waitTime")) {
-      byId("waitTime").textContent = formatDuration(waitSeconds);
+    if (waitTime) {
+      waitTime.textContent = formatDuration(waitSeconds);
     }
 
-    if (byId("waitEarnings")) {
-      byId("waitEarnings").textContent =
-        formatMoney(waitEarnings) + " ₽";
+    if (waitEarningsElement) {
+      waitEarningsElement.textContent =
+        formatAmount(waitEarnings) + " ₽";
     }
 
-    if (byId("tripWaitInfo")) {
-      byId("tripWaitInfo").hidden = waitSeconds === 0;
+    if (tripWaitInfo) {
+      tripWaitInfo.hidden = waitSeconds === 0;
     }
+  }
+
+  function scheduleCollapse() {
+    clearTimeout(collapseTimer);
+
+    collapseTimer = setTimeout(() => {
+      const sheet = byId("tripSheet");
+
+      if (sheet && getActiveTrip()) {
+        sheet.classList.add("collapsed");
+      }
+    }, 2000);
   }
 
   function startTrip() {
@@ -118,13 +140,20 @@ export function createTripController({
       vehicleNumber: vehicle.number || ""
     };
 
-    saveData();
+    // Сначала сохраняем поездку, только потом показываем её запуск.
+    if (!saveData()) {
+      appData.activeTrip = null;
+      showToast("Не удалось сохранить поездку. Попробуйте ещё раз.");
+      return;
+    }
 
     document.body.classList.add("trip-active");
 
-    if (byId("tripSheet")) {
-      byId("tripSheet").classList.add("visible");
-      byId("tripSheet").classList.remove("collapsed");
+    const sheet = byId("tripSheet");
+
+    if (sheet) {
+      sheet.classList.add("visible");
+      sheet.classList.remove("collapsed");
     }
 
     if (byId("startSwipe")) {
@@ -152,6 +181,9 @@ export function createTripController({
     clearInterval(tripTimer);
     tripTimer = setInterval(updateTripDisplay, 1000);
 
+    // Сначала большая панель, затем компактная.
+    scheduleCollapse();
+
     showToast("Поездка началась");
   }
 
@@ -160,6 +192,10 @@ export function createTripController({
     if (!activeTrip) return;
 
     const now = new Date();
+
+    if (!Array.isArray(activeTrip.waitIntervals)) {
+      activeTrip.waitIntervals = [];
+    }
 
     if (!activeTrip.waiting) {
       activeTrip.waiting = true;
@@ -183,7 +219,9 @@ export function createTripController({
       }
 
       showToast(
-        "Ожидание включено: " + formatMoney(getWaitRate()) + " ₽ за секунду"
+        "Ожидание включено: " +
+        formatAmount(getWaitRate()) +
+        " ₽ за секунду"
       );
     } else {
       closeCurrentWaitInterval(activeTrip, now.toISOString());
@@ -206,7 +244,10 @@ export function createTripController({
       showToast("Поездка продолжена");
     }
 
-    saveData();
+    if (!saveData()) {
+      showToast("Не удалось сохранить изменения");
+    }
+
     updateTripDisplay();
   }
 
@@ -232,6 +273,7 @@ export function createTripController({
     if (activeTrip.waiting) {
       closeCurrentWaitInterval(activeTrip, now.toISOString());
       activeTrip.waiting = false;
+      activeTrip.waitStart = null;
     }
 
     const duration = Math.max(
@@ -241,20 +283,22 @@ export function createTripController({
       )
     );
 
+    const intervals = activeTrip.waitIntervals || [];
+
     const waitDuration = calculateWaitSeconds(
-      activeTrip.waitIntervals || [],
+      intervals,
       now.getTime()
     );
 
     const waitEarnings = calculateWaitEarnings(
-      activeTrip.waitIntervals || [],
+      intervals,
       now.getTime()
     );
 
     const movingEarnings = calculateMovingFare(
       activeTrip.startTime,
       now.toISOString(),
-      activeTrip.waitIntervals || [],
+      intervals,
       appData.tariff
     );
 
@@ -277,7 +321,7 @@ export function createTripController({
       waitRatePerSecond: getWaitRate(),
       earnings: Math.round(totalEarnings * 100) / 100,
 
-      waitIntervals: activeTrip.waitIntervals || [],
+      waitIntervals: intervals,
 
       vehicleId: activeTrip.vehicleId,
       vehicleName: activeTrip.vehicleName,
@@ -292,12 +336,16 @@ export function createTripController({
       appData.trips.shift();
       appData.activeTrip = activeTrip;
       appData.nextOrderNumber = trip.orderNumber;
+
       showToast("Не удалось сохранить поездку. Попробуйте ещё раз.");
       return;
     }
 
     clearInterval(tripTimer);
+    clearTimeout(collapseTimer);
+
     tripTimer = null;
+    collapseTimer = null;
 
     document.body.classList.remove("trip-active");
 
@@ -333,12 +381,20 @@ export function createTripController({
       byId("tripEarnings").textContent = "0";
     }
 
+    if (byId("waitTime")) {
+      byId("waitTime").textContent = "0 сек";
+    }
+
+    if (byId("waitEarnings")) {
+      byId("waitEarnings").textContent = "0 ₽";
+    }
+
     updateMonthlyEarnings();
     renderHistory();
 
     showToast(
       "Поездка №" + trip.orderNumber +
-      " завершена. Итог: " + formatMoney(totalEarnings) + " ₽"
+      " завершена. Итог: " + formatAmount(totalEarnings) + " ₽"
     );
   }
 
@@ -434,7 +490,14 @@ export function createTripController({
     if (byId("sheetHandle")) {
       byId("sheetHandle").addEventListener("click", () => {
         const sheet = byId("tripSheet");
-        if (sheet) sheet.classList.toggle("collapsed");
+        if (!sheet) return;
+
+        // Если водитель сам управляет панелью,
+        // автоматическое сворачивание отменяется.
+        clearTimeout(collapseTimer);
+        collapseTimer = null;
+
+        sheet.classList.toggle("collapsed");
       });
     }
   }
@@ -443,10 +506,14 @@ export function createTripController({
     const activeTrip = getActiveTrip();
     if (!activeTrip) return;
 
+    if (!Array.isArray(activeTrip.waitIntervals)) {
+      activeTrip.waitIntervals = [];
+    }
+
     document.body.classList.add("trip-active");
 
     if (byId("tripSheet")) {
-      byId("tripSheet").classList.add("visible");
+      byId("tripSheet").classList.add("visible", "collapsed");
     }
 
     if (byId("startSwipe")) {
@@ -464,7 +531,10 @@ export function createTripController({
     }
 
     if (byId("waitButton")) {
-      byId("waitButton").classList.toggle("is-waiting", !!activeTrip.waiting);
+      byId("waitButton").classList.toggle(
+        "is-waiting",
+        !!activeTrip.waiting
+      );
     }
 
     updateTripDisplay();
