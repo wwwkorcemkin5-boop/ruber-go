@@ -319,102 +319,125 @@
 
 
       <!-- ТАРИФЫ -->
-      <div class="profile-section" id="tariffSection">
+      
+<!-- ТАРИФЫ -->
+<div class="profile-section" id="tariffSection">
 
-        <button class="back-button" type="button">‹ Назад</button>
+  <button class="back-button" type="button">‹ Назад</button>
 
-        <div class="section-heading">
-          <h2>Настройки тарифов</h2>
-          <p class="section-description">
-            Настройте стоимость поездки. Изменения будут использоваться при расчёте заработка.
-          </p>
-        </div>
+  <div class="section-heading">
+    <h2>Настройки тарифов</h2>
+    <p class="section-description">
+      Водитель самостоятельно устанавливает стоимость поездки и ожидания.
+    </p>
+  </div>
 
-        <div class="tariff-main-card glass">
+  <div class="tariff-main-card glass">
 
-          <div class="tariff-icon">
-            <svg viewBox="0 0 24 24">
-              <circle cx="12" cy="12" r="9"/>
-              <path d="M12 7v5l3 2"/>
-            </svg>
-          </div>
+    <div class="tariff-icon">
+      <svg viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9"/>
+        <path d="M12 7v5l3 2"/>
+      </svg>
+    </div>
 
-          <p>Основной тариф</p>
-          <label for="ratePerMinute">Стоимость одной минуты, ₽</label>
-          <input id="ratePerMinute" type="number" min="0" step="0.1" placeholder="0">
+    <p>Основной тариф</p>
+    <label for="ratePerMinute">Стоимость одной минуты поездки, ₽</label>
+    <input id="ratePerMinute" type="number" min="0" step="0.1" placeholder="Например, 10">
 
-          <small>Основная стоимость времени поездки</small>
+    <small>Стоимость каждой минуты движения</small>
 
-        </div>
+  </div>
 
-        <div class="tariff-option-card glass">
+  <div class="tariff-option-card glass">
 
-          <div class="tariff-option-heading">
-            <div class="tariff-icon">☾</div>
-            <div>
-              <strong>Ночной тариф</strong>
-              <p>Дополнительная надбавка в ночное время</p>
-            </div>
-          </div>
-
-          <label for="nightSurcharge">Надбавка, %</label>
-          <input id="nightSurcharge" type="number" min="0" step="1" placeholder="0">
-
-          <div class="tariff-time-fields">
-
-            <div>
-              <label for="nightStart">Начало ночного тарифа</label>
-              <input id="nightStart" type="time" value="22:00">
-            </div>
-
-            <div>
-              <label for="nightEnd">Окончание ночного тарифа</label>
-              <input id="nightEnd" type="time" value="06:00">
-            </div>
-
-          </div>
-
-        </div>
-
-        <div class="tariff-option-card glass">
-
-          <div class="tariff-option-heading">
-            <div class="tariff-icon">★</div>
-            <div>
-              <strong>Праздничный тариф</strong>
-              <p>Дополнительная надбавка в праздники</p>
-            </div>
-          </div>
-
-          <label for="holidaySurcharge">Надбавка, %</label>
-          <input id="holidaySurcharge" type="number" min="0" step="1" placeholder="0">
-
-        </div>
-
-        <div class="tariff-option-card glass">
-
-          <div class="tariff-option-heading">
-            <div class="tariff-icon">＋</div>
-            <div>
-              <strong>Дополнительная надбавка</strong>
-              <p>Дополнительная стоимость за минуту</p>
-            </div>
-          </div>
-
-          <label for="otherSurcharge">Надбавка за минуту, ₽</label>
-          <input id="otherSurcharge" type="number" min="0" step="0.1" placeholder="0">
-
-        </div>
-
-        <p class="tariff-disclaimer">
-          Ожидание оплачивается отдельно: 1 ₽ за каждую секунду.
-        </p>
-
-        <button class="primary-button" id="saveTariff" type="button">
-          Сохранить тарифы
-        </button>
-
+    <div class="tariff-option-heading">
+      <div class="tariff-icon">Ⅱ</div>
+      <div>
+        <strong>Тариф ожидания</strong>
+        <p>Водитель самостоятельно устанавливает цену</p>
       </div>
+    </div>
+
+    <label for="waitRatePerSecond">Стоимость одной секунды ожидания, ₽</label>
+    <input id="waitRatePerSecond" type="number" min="0" step="0.1" placeholder="Например, 1">
+
+    <small>Можно установить 1, 2, 3 ₽ или любую другую сумму</small>
+
+  </div>
+
+  <div class="tariff-option-card glass">
+
+    <div class="tariff-option-heading">
+      <div class="tariff-icon">☾</div>
+      <div>
+        <strong>Ночной тариф</strong>
+        <p>Дополнительная надбавка в ночное время</p>
+      </div>
+    </div>
+
+    <label for="nightSurcharge">Надбавка, %</label>
+    <input id="nightSurcharge" type="number" min="0" step="1" placeholder="0">
+
+    <div class="tariff-time-fields">
+      <div>
+        <label for="nightStart">Начало ночного тарифа</label>
+        <input id="nightStart" type="time" value="22:00">
+      </div>
+
+      <div>
+        <label for="nightEnd">Окончание ночного тарифа</label>
+        <input id="nightEnd" type="time" value="06:00">
+      </div>
+    </div>
+
+  </div>
+
+  <div class="tariff-option-card glass">
+
+    <div class="tariff-option-heading">
+      <div class="tariff-icon">★</div>
+      <div>
+        <strong>Праздничный тариф</strong>
+        <p>Включается и выключается самим водителем</p>
+      </div>
+    </div>
+
+    <label class="tariff-toggle-row" for="holidayEnabled">
+      <span>Применять праздничную надбавку</span>
+      <input id="holidayEnabled" type="checkbox">
+    </label>
+
+    <label for="holidaySurcharge">Надбавка, %</label>
+    <input id="holidaySurcharge" type="number" min="0" step="1" placeholder="0">
+
+  </div>
+
+  <div class="tariff-option-card glass">
+
+    <div class="tariff-option-heading">
+      <div class="tariff-icon">＋</div>
+      <div>
+        <strong>Дополнительная надбавка</strong>
+        <p>Дополнительная стоимость за каждую минуту движения</p>
+      </div>
+    </div>
+
+    <label for="otherSurcharge">Надбавка за минуту, ₽</label>
+    <input id="otherSurcharge" type="number" min="0" step="0.1" placeholder="0">
+
+  </div>
+
+  <p class="tariff-disclaimer">
+    Все тарифы рассчитываются по настройкам водителя.
+  </p>
+
+  <button class="primary-button" id="saveTariff" type="button">
+    Сохранить тарифы
+  </button>
+
+</div>
+
 
 
       <!-- ОТЧЁТЫ -->
