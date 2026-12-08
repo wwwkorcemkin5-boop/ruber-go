@@ -1,5 +1,5 @@
 
-import { loadData, saveData, makeId, createDefaultVehicle } from "./services/storage.js";
+import { loadData, saveData } from "./services/storage.js";
 
 import {
   calculateTripTotal,
