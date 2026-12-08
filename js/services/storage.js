@@ -53,7 +53,6 @@ function createDefaultVehicle() {
   };
 }
 
-// Загрузка и безопасное объединение старых и новых данных.
 export function loadData() {
   const defaults = cloneDefaults();
   let parsed = {};
@@ -73,31 +72,52 @@ export function loadData() {
   }
 
   // Перенос личных данных из старого формата.
-  const oldPersonal = {
-    firstName: parsed.firstName,
-    lastName: parsed.lastName,
-    middleName: parsed.middleName,
-    phone: parsed.phone,
-    email: parsed.email
-  };
+  const oldPersonal = {};
+
+  [
+    "firstName",
+    "lastName",
+    "middleName",
+    "phone",
+    "email"
+  ].forEach(key => {
+    if (parsed[key] !== undefined && parsed[key] !== null) {
+      oldPersonal[key] = parsed[key];
+    }
+  });
+
+  const savedPersonal =
+    parsed.personal &&
+    typeof parsed.personal === "object" &&
+    !Array.isArray(parsed.personal)
+      ? parsed.personal
+      : {};
 
   const personal = {
     ...defaults.personal,
     ...oldPersonal,
-    ...(parsed.personal || {})
+    ...savedPersonal
   };
 
-  // Сохранение старых тарифов с добавлением новых настроек.
+  // Сохранение старых тарифов и добавление новых настроек.
+  const savedTariff =
+    parsed.tariff &&
+    typeof parsed.tariff === "object" &&
+    !Array.isArray(parsed.tariff)
+      ? parsed.tariff
+      : {};
+
   const tariff = {
     ...defaults.tariff,
-    ...(parsed.tariff || {})
+    ...savedTariff
   };
 
-  // Поддержка старого формата автомобиля.
+  // Сохранение существующих автомобилей.
   let vehicles = Array.isArray(parsed.vehicles)
     ? [...parsed.vehicles]
     : [];
 
+  // Поддержка старого формата автомобиля.
   if (
     vehicles.length === 0 &&
     (parsed.car || parsed.carName || parsed.carNumber)
@@ -116,22 +136,25 @@ export function loadData() {
     vehicles.push(createDefaultVehicle());
   }
 
+  // Сохраняем всю историю поездок.
   const trips = Array.isArray(parsed.trips)
     ? parsed.trips
     : [];
 
   // Проверяем выбранный автомобиль.
   const selectedExists = vehicles.some(
-    vehicle => vehicle.id === parsed.selectedVehicleId
+    vehicle =>
+      vehicle &&
+      vehicle.id === parsed.selectedVehicleId
   );
 
   const selectedVehicleId = selectedExists
     ? parsed.selectedVehicleId
     : vehicles[0].id;
 
-  // Определяем следующий номер заказа без повторений.
+  // Определяем следующий номер заказа.
   const largestOrderNumber = trips.reduce((largest, trip) => {
-    const number = Number(trip.orderNumber) || 0;
+    const number = Number(trip?.orderNumber) || 0;
     return Math.max(largest, number);
   }, 0);
 
@@ -145,13 +168,11 @@ export function loadData() {
   currentData = {
     ...defaults,
     ...parsed,
-
     personal,
     tariff,
     vehicles,
     selectedVehicleId,
     trips,
-
     activeTrip: parsed.activeTrip ?? null,
     nextOrderNumber
   };
@@ -159,8 +180,6 @@ export function loadData() {
   return currentData;
 }
 
-// Сохранение данных.
-// Можно вызывать как saveData(data), так и saveData().
 export function saveData(data = currentData) {
   if (!data || typeof data !== "object") {
     console.error("Нет данных для сохранения RUBER GO");
